@@ -63,13 +63,30 @@
 }
 @media(max-width:380px){.quick-timeline .buttons{flex-wrap:wrap}.quick-timeline .buttons button{flex:1 1 28%}.stats{gap:5px}.stat strong{font-size:1.1rem}}
 
+/* Parallel Gardens / shared workspace, world-specific art direction. */
+.world-portal{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:20px 0 24px;padding:12px 14px}
+.portal-intro{display:grid;gap:4px;flex:1 1 160px;align-self:center}
+.portal-field{display:grid;gap:4px;flex:1 1 125px}
+.world-portal select,.world-portal button{min-height:34px;font-size:.78rem}
+.world-portal button{flex:0 1 auto}
+#worldTitle{font-size:clamp(3rem,7vw,6.4rem);line-height:1.02;margin:12px 0}
+.world-subtitle{font-family:Georgia,serif;font-style:italic;font-size:1.18rem;margin:8px 0;color:var(--accent)}
+html[data-world="japanese"] h1,html[data-world="japanese"] h2,html[data-world="japanese"] h3{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",Georgia,serif;letter-spacing:.015em}
+html[data-world="japanese"] #worldTitle{letter-spacing:.12em;font-weight:400}
+html[data-world="japanese"] .stage-top strong{font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+html[data-world="japanese"] .composer-head h2{font-size:1.35rem;letter-spacing:.01em;line-height:1.4}
+html[lang="ja"]{font-family:system-ui,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+html[lang="ja"] .composer-tabs button{white-space:normal}
+@media(max-width:550px){.world-portal button{flex:1 1 100%}.portal-intro{flex:1 1 100%}}
 </style>
 </head>
 <body><main>
 <header><a href="../index.html">← DERAILED. / Experiments</a><a href="../full-circle-lab/index.html">Edition 01 · The Anatomy of Numbers ↗</a><span class="mono">FULL CIRCLE / 02</span></header>
-<div class="eyebrow" style="margin-top:40px">The geometry of growth</div>
-<h1>The Garden<br>of <em>Numbers.</em></h1>
-<p class="lede">A seed, an angle, a little room to grow. Compose a garden from mathematical rules and watch its invisible order emerge, spiral by spiral.</p>
+<div class="world-portal panel"><div class="portal-intro"><span class="eyebrow">Parallel Gardens</span><span class="tiny">Same geometry. A different imagination.</span></div><div class="portal-field"><label for="worldSelect">Choose a world</label><select id="worldSelect"><option value="original">Original garden</option></select></div><div class="portal-field"><label for="languageSelect">Interface language</label><select id="languageSelect"><option value="auto">Auto · follow world</option><option value="en">English</option><option value="ja">日本語</option></select></div><button type="button" id="surpriseWorld">↝ <span>Take me somewhere unexpected</span></button></div>
+<div class="eyebrow" id="worldKicker">The geometry of growth</div>
+<h1 id="worldTitle">The Garden of Numbers.</h1>
+<p id="worldSubtitle" class="world-subtitle" hidden></p>
+<p class="lede" id="worldLede">A seed, an angle, a little room to grow. Compose a garden from mathematical rules and watch its invisible order emerge, spiral by spiral.</p>
 <noscript><p class="error">This laboratory requires JavaScript.</p></noscript>
 <section class="lab" aria-label="Mathematical garden laboratory">
 <div class="art-workspace">
@@ -82,7 +99,7 @@
 </div>
 <div class="control-workspace">
 <aside class="panel controls" aria-label="Garden composer">
-<div class="composer-head"><span class="eyebrow">The composer</span><h2>Plant an idea.</h2><div class="composer-tabs" role="tablist" aria-label="Composer settings"><button type="button" id="tab-geometry" role="tab" aria-selected="true" aria-controls="pane-geometry" tabindex="0" data-tab="geometry">Geometry</button><button type="button" id="tab-seeds" role="tab" aria-selected="false" aria-controls="pane-seeds" tabindex="-1" data-tab="seeds">Shapes</button><button type="button" id="tab-color" role="tab" aria-selected="false" aria-controls="pane-color" tabindex="-1" data-tab="color">Color</button><button type="button" id="tab-presets" role="tab" aria-selected="false" aria-controls="pane-presets" tabindex="-1" data-tab="presets">Presets</button><button type="button" id="tab-motion" role="tab" aria-selected="false" aria-controls="pane-motion" tabindex="-1" data-tab="motion">Motion</button><button type="button" id="tab-export" role="tab" aria-selected="false" aria-controls="pane-export" tabindex="-1" data-tab="export">Export</button></div></div>
+<div class="composer-head"><span class="eyebrow">The composer</span><h2 id="composerTitle">Plant an idea.</h2><div class="composer-tabs" role="tablist" aria-label="Composer settings"><button type="button" id="tab-geometry" role="tab" aria-selected="true" aria-controls="pane-geometry" tabindex="0" data-tab="geometry">Geometry</button><button type="button" id="tab-seeds" role="tab" aria-selected="false" aria-controls="pane-seeds" tabindex="-1" data-tab="seeds">Shapes</button><button type="button" id="tab-color" role="tab" aria-selected="false" aria-controls="pane-color" tabindex="-1" data-tab="color">Color</button><button type="button" id="tab-presets" role="tab" aria-selected="false" aria-controls="pane-presets" tabindex="-1" data-tab="presets">Presets</button><button type="button" id="tab-motion" role="tab" aria-selected="false" aria-controls="pane-motion" tabindex="-1" data-tab="motion">Motion</button><button type="button" id="tab-export" role="tab" aria-selected="false" aria-controls="pane-export" tabindex="-1" data-tab="export">Export</button></div></div>
 <div class="composer-body" id="composerBody">
 <section class="tab-pane" id="pane-geometry" role="tabpanel" aria-labelledby="tab-geometry"><fieldset><legend>01 / Geometry</legend>
 <div class="field"><div class="between"><label for="angle">Divergence angle</label><output id="angleVal" for="angle"></output></div><input id="angle" type="range" min="0" max="360" step=".001" value="137.508"><input id="angleExact" type="number" min="0" max="360" step="any" value="137.50776405003785" aria-label="Exact divergence angle in degrees"><div class="buttons" id="anglePresets"><button data-angle="120">120°</button><button data-angle="135">135°</button><button data-angle="golden">Golden</button><button data-angle="144">144°</button></div></div>
@@ -125,204 +142,8 @@
 </section>
 <footer class="between"><span>DERAILED. · One thing led to another.</span><span class="mono">FULL CIRCLE — 02 / GROWTH</span></footer>
 </main>
-<script>
-"use strict";
-(()=>{
-const $=id=>document.getElementById(id);
-
-const tabButtons=Array.from(document.querySelectorAll(".composer-tabs [role=tab]"));
-function activateTab(id,focus=false){
- for(const b of tabButtons){
-  const active=b.dataset.tab===id;
-  b.setAttribute("aria-selected",String(active));
-  b.tabIndex=active?0:-1;
-  $("pane-"+b.dataset.tab).hidden=!active;
-  if(active&&focus)b.focus();
- }
- $("composerBody").scrollTop=0;
-}
-tabButtons.forEach((b,i)=>{
- b.addEventListener("click",()=>activateTab(b.dataset.tab));
- b.addEventListener("keydown",e=>{
-  let next=i;
-  if(e.key==="ArrowRight"||e.key==="ArrowDown")next=(i+1)%tabButtons.length;
-  else if(e.key==="ArrowLeft"||e.key==="ArrowUp")next=(i-1+tabButtons.length)%tabButtons.length;
-  else if(e.key==="Home")next=0;
-  else if(e.key==="End")next=tabButtons.length-1;
-  else return;
-  e.preventDefault();activateTab(tabButtons[next].dataset.tab,true);
- });
-});
-$("motionShortcut").addEventListener("click",()=>{
- activateTab("motion",true);
- // On narrow screens, reveal the active settings without displacing the sticky art.
- if(window.matchMedia("(max-width:840px)").matches)$("composerBody").scrollIntoView({block:"nearest"});
-});
-
-const NS="http://www.w3.org/2000/svg",R=350,C=400,MAX=2400;
-const GOLDEN=360/(((1+Math.sqrt(5))/2)**2);
-const palettes={
- botanical:["#e7c875","#d3ce80","#a1b57d","#6f9f92","#bba3cd"],
- autumn:["#f4d38a","#db9c51","#c86d49","#a14b42","#d5b29b"],
- porcelain:["#b8d2df","#729cb6","#456f92","#2c4b72","#152f54"],
- candy:["#f48fae","#ffd47c","#a9d577","#61c9c0","#89a4e7","#bb92d5","#e8a08a"],
- ocean:["#d3ebd7","#90c6b5","#479c9e","#6386ba","#b2a0d1"],
- rose:["#f7d8d0","#e6a9b4","#c77e9c","#994c75","#743d59"],
- mono:["#eeeeea","#c6c9c8","#9baba8","#687675","#42504e"]
-};
-const papers={dark:["#1b2925","#efe8d3"],ivory:["#f3eee2","#283b33"],white:["#ffffff","#24382f"],black:["#121416","#f3efdf"],clay:["#352823","#f3e0c6"]};
-const prime=new Uint8Array(MAX+1);prime.fill(1,2);for(let p=2;p*p<=MAX;p++)if(prime[p])for(let j=p*p;j<=MAX;j+=p)prime[j]=0;
-const fib=new Set();for(let a=1,b=1;a<=MAX;[a,b]=[b,a+b])fib.add(a);
-const numeric=["count","power","sides","size","opacity","modulus","bands","filterMod","filterRem","duration"];
-const selectIds=["filter","shape","orientation","sizeMode","palette","colorMode","paper","guides"];
-const checkIds=["reverse","annotation"];
-const presets={
- sunflower:{title:"The Sunflower",angle:GOLDEN,count:900,power:.5,shape:"seed",orientation:"radial",size:1,sizeMode:"equal",palette:"botanical",colorMode:"radial",paper:"dark"},
- eccentric:{title:"The Eccentric Garden",angle:138.2,count:850,power:.5,shape:"diamond",orientation:"radial",size:.95,palette:"autumn",colorMode:"modulo",modulus:5,paper:"clay"},
- prime:{title:"The Prime Garden",angle:GOLDEN,count:1500,power:.5,filter:"prime",shape:"star",orientation:"fixed",size:1.35,palette:"ocean",colorMode:"radial",paper:"dark"},
- spiral:{title:"The Spiral Garden",angle:137.1,count:650,power:1,shape:"dash",orientation:"tangent",size:1.05,palette:"rose",colorMode:"radial",paper:"black"},
- porcelain:{title:"Blue Porcelain",angle:GOLDEN,count:700,power:.5,shape:"petal",orientation:"radial",size:1.1,palette:"porcelain",colorMode:"rings",bands:8,paper:"ivory"},
- confetti:{title:"Modular Confetti",angle:137.5,count:850,power:.5,shape:"mixed",orientation:"twist",size:.9,palette:"candy",colorMode:"modulo",modulus:7,paper:"dark"}
-};
-const defaults={angle:GOLDEN,count:900,power:.5,filter:"all",filterMod:5,filterRem:0,shape:"seed",orientation:"radial",sides:5,size:1,sizeMode:"equal",opacity:95,palette:"botanical",colorMode:"radial",modulus:5,bands:6,reverse:false,paper:"dark",guides:"none",annotation:true,duration:8};
-let angle=GOLDEN,title="The Sunflower",progress=1,anim=null,raf=0,queued=0,cache=[],shapeKey="",custom=palettes.botanical.slice();
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-function svgNode(tag,attrs={},parent){const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(parent)parent.append(el);return el;}
-function readNum(id,fallback,min,max){const v=$(id).valueAsNumber;return clamp(Number.isFinite(v)?v:fallback,min,max);}
-function getState(){
- const s={angle,title,progress};for(const id of numeric)s[id]=+$(id).value;
- for(const id of selectIds)s[id]=$(id).value;for(const id of checkIds)s[id]=$(id).checked;
- s.filterMod=Math.round(readNum("filterMod",5,2,30));s.filterRem=Math.round(readNum("filterRem",0,0,s.filterMod-1));
- s.colors=(s.palette==="custom"?custom:palettes[s.palette]).slice();if(s.reverse)s.colors.reverse();return s;
-}
-function hexRGB(hex){const v=parseInt(hex.slice(1),16);return [(v>>16)&255,(v>>8)&255,v&255];}
-function mix(a,b,t){const x=hexRGB(a),y=hexRGB(b);return "#"+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,"0")).join("");}
-function gradient(colors,t){const x=clamp(t,0,1)*(colors.length-1),i=Math.min(colors.length-2,Math.floor(x));return mix(colors[i],colors[i+1],x-i);}
-function groupColor(colors,index,groups){return gradient(colors,index/(groups-1));}
-function colorFor(n,t,r,s){
- const c=s.colors;switch(s.colorMode){
- case "radial":return gradient(c,r);
- case "index":return gradient(c,t);
- case "modulo":return groupColor(c,n%s.modulus,s.modulus);
- case "rings":return groupColor(c,Math.min(s.bands-1,Math.floor(r*s.bands)),s.bands);
- case "prime":return prime[n]?c[c.length-1]:c[0];
- default:return c[0];
- }
-}
-function included(n,s){switch(s.filter){case "prime":return !!prime[n];case "composite":return n>1&&!prime[n];case "fibonacci":return fib.has(n);case "square":return Number.isInteger(Math.sqrt(n));case "remainder":return n%s.filterMod===s.filterRem;default:return true;}}
-function polygon(sides,inner=1){const count=inner===1?sides:sides*2;return Array.from({length:count},(_,i)=>{const a=i*2*Math.PI/count-Math.PI/2,r=inner!==1&&i%2?inner:1;return (i?"L":"M")+(Math.cos(a)*r).toFixed(5)+" "+(Math.sin(a)*r).toFixed(5);}).join(" ")+"Z";}
-function shapePath(shape,sides){switch(shape){
- case "circle":return "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0Z";
- case "ring":return "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0Z";
- case "triangle":return polygon(3);case "square":return "M-.78 -.78H.78V.78H-.78Z";
- case "diamond":return polygon(4);case "hexagon":return polygon(6);case "star":return polygon(5,.43);case "polygon":return polygon(sides);
- case "seed":return "M0 -1.25C.8 -1.25 .8 1.25 0 1.25S-.8 -1.25 0 -1.25Z";
- case "petal":return "M0 -1.35C1.05 -.65 .95 .55 0 1.35C-.95 .55 -1.05 -.65 0 -1.35Z";
- case "heart":return "M0 1.1C-2 -.12 -1.03 -1.55 0 -.72C1.03 -1.55 2 -.12 0 1.1Z";
- case "dash":return "M-.25 -1.4Q0 -1.55 .25 -1.4V1.4Q0 1.55 -.25 1.4Z";
- default:return polygon(5);
-}}
-const mixed=["circle","triangle","square","diamond","star","petal","hexagon"];
-function markFor(n,s){return s.shape==="mixed"?mixed[n%mixed.length]:s.shape;}
-function setAngle(v){angle=clamp(v,0,360);$("angle").value=angle;$("angleExact").value=String(angle);}
-function setProgress(v){progress=clamp(v,0,1);$("progress").value=Math.round(progress*1000);$("progressVal").value=Math.round(progress*100)+"%";}
-function parseCustom(){
- const parts=$("customColors").value.split(/[,\s]+/).filter(Boolean);
- const valid=parts.length>=2&&parts.length<=12&&parts.every(x=>/^#[0-9a-f]{6}$/i.test(x));
- $("colorError").hidden=valid;$("customColors").setAttribute("aria-invalid",String(!valid));
- if(valid)custom=parts;else $("colorError").textContent="Use 2–12 six-digit hex colors, for example #e4c67f, #82a89b. Keeping the last valid palette.";
-}
-function updateUI(s){
- for(const [id,v] of Object.entries({angleVal:s.angle.toFixed(3)+"°",countVal:s.count,powerVal:s.power.toFixed(2),sidesVal:s.sides,sizeVal:s.size.toFixed(2)+"×",opacityVal:s.opacity+"%",modVal:s.modulus,bandsVal:s.bands}))$(id).value=v;
- $("polygonField").hidden=s.shape!=="polygon";$("remainderFields").hidden=s.filter!=="remainder";$("modField").hidden=s.colorMode!=="modulo";$("bandsField").hidden=s.colorMode!=="rings";$("customColors").hidden=s.palette!=="custom";if(s.palette!=="custom")$("colorError").hidden=true;
- $("filterRem").max=s.filterMod-1;
- const displayed=s.colorMode==="modulo"?Array.from({length:s.modulus},(_,i)=>groupColor(s.colors,i,s.modulus)):s.colorMode==="rings"?Array.from({length:s.bands},(_,i)=>groupColor(s.colors,i,s.bands)):s.colors;
- $("swatches").replaceChildren(...displayed.map((c,i)=>{const el=document.createElement("i");el.style.background=c;el.title=(s.colorMode==="modulo"?"Remainder "+i+" · ":"")+c;return el;}));
- $("gradient").style.background="linear-gradient(90deg,"+s.colors.join(",")+")";
- const notes={radial:"Color = interpolated palette at r/R. Smooth transitions from the center to the edge.",index:"Color = interpolated palette at n/N. Follows planting order, not physical radius.",modulo:"Color group = n mod "+s.modulus+". "+s.modulus+" evenly sampled colors repeat in index order.",rings:"Color band = floor((r/R) × "+s.bands+"), capped at the final band.",prime:"Prime-indexed seeds use the final palette color; all other seeds use the first.",solid:"Every mark uses the first palette color."};
- $("colorNote").textContent=notes[s.colorMode];$("artTitle").textContent=s.title;$("artMeta").textContent=s.angle.toFixed(3)+"° · p = "+s.power.toFixed(2);
-}
-function drawGuides(s,fg){
- const g=$("guideLayer");g.replaceChildren();
- if(s.guides==="none")return;
- for(const q of [.25,.5,.75,1])svgNode("circle",{cx:C,cy:C,r:R*q,fill:"none",stroke:fg,"stroke-opacity":.18,"stroke-width":1,"stroke-dasharray":"3 5"},g);
- if(s.guides==="axis")for(let i=0;i<12;i++){const a=i*Math.PI/6;svgNode("line",{x1:C,y1:C,x2:C+R*Math.cos(a),y2:C+R*Math.sin(a),stroke:fg,"stroke-opacity":.17,"stroke-width":1},g);}
-}
-function textNode(parent,x,y,text,attrs={}){const el=svgNode("text",{x,y,...attrs},parent);el.textContent=text;return el;}
-function annotate(s,fg,n,visible){const g=$("annotationLayer");g.replaceChildren();if(!s.annotation)return;const attr={fill:fg,"font-family":"monospace","font-size":11,opacity:.8};textNode(g,22,27,"FULL CIRCLE / 02",attr);textNode(g,778,778,s.angle.toFixed(3)+"° · "+n+"/"+s.count+" · "+visible+" MARKS",{"text-anchor":"end",...attr});}
-function render(){
- const s=getState(),limit=Math.floor(s.count*progress+1e-8),[bg,fg]=papers[s.paper],layer=$("seedLayer");
- $("stage").style.background=bg;$("stage").style.color=fg;$("artBg").setAttribute("fill",bg);
- const key=s.shape+":"+s.sides;if(key!==shapeKey){layer.replaceChildren();cache=[];shapeKey=key;}
- const radiusScale=R/Math.sqrt(s.count)*.72*s.size;
- let visible=0;
- for(let n=1;n<=limit;n++){
-  if(!included(n,s))continue;
-  const t=n/s.count,r=Math.pow(t,s.power),a=(n*s.angle%360)*Math.PI/180,x=C+R*r*Math.cos(a),y=C+R*r*Math.sin(a);
-  const rot=s.orientation==="fixed"?0:s.orientation==="tangent"?a*180/Math.PI:s.orientation==="twist"?(n*23)%360:a*180/Math.PI+90;
-  const multiplier=s.sizeMode==="outward"?.35+1.15*r:s.sizeMode==="inward"?1.5-1.05*r:s.sizeMode==="alternate"?(n%2?.65:1.25):1;
-  const scale=radiusScale*multiplier,kind=markFor(n,s),fill=colorFor(n,t,r,s);
-  let el=cache[visible];if(!el){el=svgNode("path",{class:"seed"},layer);cache.push(el);}
-  if(el.dataset.kind!==kind){el.setAttribute("d",shapePath(kind,s.sides));el.dataset.kind=kind;}
-  el.setAttribute("transform","translate("+x.toFixed(3)+" "+y.toFixed(3)+") rotate("+rot.toFixed(3)+") scale("+scale.toFixed(3)+")");
-  el.setAttribute("fill",kind==="ring"?"none":fill);el.setAttribute("stroke",kind==="ring"?fill:"none");el.setAttribute("stroke-width",.22);el.setAttribute("opacity",s.opacity/100);el.style.display="";
-  visible++;
- }
- for(let i=visible;i<cache.length;i++)cache[i].style.display="none";
- drawGuides(s,fg);annotate(s,fg,limit,visible);
- $("statPlanted").textContent=limit.toLocaleString();$("statVisible").textContent=visible.toLocaleString();$("statAngle").textContent=s.angle.toFixed(3)+"°";
- $("stageNote").textContent=s.filter==="all"?"All indexed positions are visible.":"Filtering "+s.filter+" · original positions preserved.";
- $("artSvgDesc").textContent="A mathematical garden at "+s.angle.toFixed(3)+" degrees, with "+visible+" visible marks out of "+limit+" revealed seed positions.";
-}
-function refresh(){const s=getState();updateUI(s);render();}
-function schedule(){if(!queued)queued=requestAnimationFrame(()=>{queued=0;refresh();});}
-function setMotion(note){$("motionNote").textContent=note;$("pause").disabled=!anim;$("pause").textContent=anim&&anim.paused?"Resume":"Pause";}
-function cancelMotion(note="Ready to grow."){if(raf)cancelAnimationFrame(raf);raf=0;anim=null;setMotion(note);}
-function tick(now){
- if(!anim||anim.paused)return;if(anim.start===null)anim.start=now-anim.elapsed;
- const elapsed=Math.min(anim.duration,now-anim.start),t=elapsed/anim.duration;anim.elapsed=elapsed;
- if(now-anim.last>=32||t===1){
-  anim.last=now;if(anim.kind==="growth"){setProgress(t);render();}else{setAngle(anim.from+(anim.to-anim.from)*t);$("angleVal").value=angle.toFixed(3)+"°";$("artMeta").textContent=angle.toFixed(3)+"° · p = "+(+$("power").value).toFixed(2);render();}
- }
- if(t>=1){cancelMotion("Animation complete.");return;}raf=requestAnimationFrame(tick);
-}
-function startMotion(kind,to){
- cancelMotion();if(kind==="growth"){setProgress(0);render();}
- else{setProgress(1);refresh();}
- anim={kind,from:angle,to,duration:+$("duration").value*1000,start:null,elapsed:0,last:-Infinity,paused:false};
- setMotion(kind==="growth"?"Growing…":"Morphing angle…");raf=requestAnimationFrame(tick);
-}
-function applyPreset(name){
- cancelMotion();const s={...defaults,...presets[name]};title=s.title||"The Sunflower";setAngle(s.angle);setProgress(1);
- for(const id of numeric)$(id).value=s[id];for(const id of selectIds)$(id).value=s[id];for(const id of checkIds)$(id).checked=s[id];$("morphTarget").value=138.2;
- $("presets").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.preset===name)));refresh();
-}
-function markCustom(){title="A garden of your own";$("presets").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));}
-$("presets").querySelectorAll("button").forEach(b=>b.onclick=()=>applyPreset(b.dataset.preset));
-$("anglePresets").querySelectorAll("button").forEach(b=>b.onclick=()=>{cancelMotion();markCustom();setAngle(b.dataset.angle==="golden"?GOLDEN:+b.dataset.angle);refresh();});
-$("powerPresets").querySelectorAll("button").forEach(b=>b.onclick=()=>{cancelMotion();markCustom();$("power").value=b.dataset.power;refresh();});
-$("angle").oninput=()=>{cancelMotion();markCustom();setAngle(+$("angle").value);schedule();};
-$("angleExact").onchange=()=>{cancelMotion();markCustom();setAngle(readNum("angleExact",angle,0,360));refresh();};
-for(const id of [...numeric,...selectIds,...checkIds].filter(id=>id!=="duration")){
- const el=$(id);el.addEventListener(id==="filterMod"||id==="filterRem"?"change":"input",()=>{
-  cancelMotion();markCustom();if(id==="filterMod"||id==="filterRem"){const m=Math.round(readNum("filterMod",5,2,30));$("filterMod").value=m;$("filterRem").max=m-1;$("filterRem").value=Math.round(readNum("filterRem",0,0,m-1));}
-  if(id==="palette"&&el.value==="custom")parseCustom();schedule();
- });
-}
-$("customColors").oninput=()=>{cancelMotion();markCustom();parseCustom();schedule();};
-$("progress").oninput=()=>{cancelMotion("Timeline scrubbed.");setProgress(+$("progress").value/1000);render();};
-$("grow").onclick=()=>startMotion("growth");
-$("morph").onclick=()=>{markCustom();const to=readNum("morphTarget",GOLDEN,0,360);$("morphTarget").value=to;startMotion("morph",to);};
-$("goldenReturn").onclick=()=>{markCustom();startMotion("morph",GOLDEN);};
-$("pause").onclick=()=>{if(!anim)return;if(anim.paused){anim.paused=false;anim.start=null;setMotion(anim.kind==="growth"?"Growing…":"Morphing angle…");raf=requestAnimationFrame(tick);}else{anim.paused=true;cancelAnimationFrame(raf);raf=0;setMotion("Paused.");}};
-$("reset").onclick=()=>applyPreset("sunflower");
-function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$("exportStatus").textContent="Prepared "+name;}
-function filename(ext){return "full-circle-02-"+angle.toFixed(3).replace(".","p")+"-"+getState().shape+"-"+Math.floor(getState().count*progress+1e-8)+"."+ext;}
-function serialize(){render();const clone=$("art").cloneNode(true);clone.setAttribute("xmlns",NS);clone.setAttribute("width",800);clone.setAttribute("height",800);clone.querySelectorAll('[style*="display: none"]').forEach(el=>el.remove());return new XMLSerializer().serializeToString(clone);}
-$("svgExport").onclick=()=>download(new Blob([serialize()],{type:"image/svg+xml;charset=utf-8"}),filename("svg"));
-$("jsonExport").onclick=()=>download(new Blob([JSON.stringify({edition:2,model:"phyllotaxis",...getState(),radius:R,revealedPositions:Math.floor(getState().count*progress+1e-8)},null,2)],{type:"application/json"}),filename("json"));
-$("pngExport").onclick=()=>{const name=filename("png"),u=URL.createObjectURL(new Blob([serialize()],{type:"image/svg+xml;charset=utf-8"})),img=new Image();img.onload=()=>{try{const canvas=document.createElement("canvas");canvas.width=canvas.height=2400;canvas.getContext("2d").drawImage(img,0,0,2400,2400);canvas.toBlob(b=>{if(b)download(b,name);else $("exportStatus").textContent="PNG encoding failed.";});}catch(e){$("exportStatus").textContent="PNG export failed: "+e.message;}finally{URL.revokeObjectURL(u);}};img.onerror=()=>{URL.revokeObjectURL(u);$("exportStatus").textContent="Could not render artwork for PNG export.";};img.src=u;};
-applyPreset("sunflower");
-})();
-</script>
+<script src="worlds/original.js"></script>
+<script src="worlds/japanese.js"></script>
+<script src="locales/ja.js"></script>
+<script src="engine.js"></script>
 </body></html>
