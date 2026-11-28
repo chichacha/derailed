@@ -10,6 +10,8 @@ This is one garden engine with multiple artistic worlds, not separate copies of 
 - `engine.js`: geometry, filtering, drawing, animation, world portal, locale selection and export
 - `worlds/original.js`: original Edition 02 design and six studies
 - `worlds/japanese.js`: 数の庭, with its own art direction and five additional motifs
+- `worlds/wonderland.js`: Down the Rabbit Hole, seven new storybook motifs and six studies
+- `worlds/midnight.js`: The Garden After Midnight, six celestial motifs and six studies
 - `locales/ja.js`: Japanese interface dictionary, independent of worlds
 
 World and locale scripts are plain JavaScript configuration objects instead of fetched JSON so local file:// previews work without a server. They have no rendering code. All assets are local, with no external runtime dependencies. Quarto's existing experiments/ resources rule copies these files into docs during rendering.
@@ -34,10 +36,10 @@ JSON exports include world, language, actual palette colors, paper colors and cu
 
 ## Future world ideas (not yet implemented)
 
-- Wonderland: impossible botanical specimens, playing-card motifs, curious signs and eccentric palettes.
+- The Geometric Conservatory: an abstract botanical study inspired by geometric modernism.
 - Upside-Down: inverted spatial rules and surprising gravity. A future engine geometry extension can support alternative coordinate transforms; v1 worlds share the same geometry.
 - A world inspired by an art movement, a season, or a fictional place.
 
 ## Local checks
 
-Open index.html directly, or render the Quarto site. Verify original → Japanese → original, Auto/English/Japanese, each preset, all five additional shapes, custom palette, modulo filters, growth/morphing, and SVG/PNG/JSON exports. Re-render docs before merging.
+Open index.html directly, or render the Quarto site. Verify all four worlds and return to original, Auto/English/Japanese, each preset, all world-specific shapes, custom palette, modulo filters, growth/morphing, and SVG/PNG/JSON exports. Re-render docs before merging.
