@@ -144,5 +144,6 @@ window.GardenLocales.ja = {
   "World changed. Growth law transformed.": "世界が変わりました。成長則も変化しました。",
   "Inward": "内向き",
   "Reflected": "反転",
-  "Inward + reflected": "内向き・反転"
+  "Inward + reflected": "内向き・反転",
+  "Same numbers. Different worlds.": "同じ数、異なる世界。"
 };
