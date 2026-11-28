@@ -216,6 +216,7 @@ function updateLanguage(){
  $("worldSubtitle").hidden=!world.subtitle;
  $("worldLede").textContent=world.id==="original"?local(world.lede,"ひと粒の種、ひとつの角度。数の規則から生まれる庭を、螺旋がほどけるように育ててみよう。"):local(world.ledeEn||world.lede,world.lede);
  $("composerTitle").textContent=world.composer;
+ $("reset").textContent=local("Reset to first garden","最初の庭に戻す");
  if(world.id==="original")$("composerTitle").textContent=local(world.composer,"ひらめきの種をまこう。");
  document.title=world.title+" · Parallel Gardens · DERAILED.";
  for(const b of $("presets").querySelectorAll("button")){
@@ -236,7 +237,7 @@ function applyWorld(id,initial=false){
  rebuildArtOptions(p.shape,p.palette,p.paper);
  title=customized?world.customTitle:p.title;
  // Only appearance changes on a portal crossing. The integer positions, filter and timeline stay put.
- if(!initial){for(const id of ["orientation","sizeMode","colorMode"])if(p[id]!=null)$(id).value=p[id];for(const id of ["size","modulus","bands"])if(p[id]!=null)$(id).value=p[id];setProgress(previous.progress);}
+ if(!initial){const appearance={...defaults,...p};for(const id of ["orientation","sizeMode","colorMode","size","modulus","bands"])$(id).value=appearance[id];setProgress(previous.progress);}
  $("worldSelect").value=id;updateLanguage();
 }
 worldOptions();
