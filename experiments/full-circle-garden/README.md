@@ -1,6 +1,6 @@
 # Full Circle 02 — Parallel Gardens
 
-**Same geometry. A different imagination.**
+**Same numbers. Different worlds.**
 
 This is one garden engine with multiple artistic worlds, not separate copies of the application. A world can be inspired by a place, art movement, fictional universe, season, or imaginary rule.
 
@@ -44,4 +44,4 @@ JSON exports include world, language, actual palette colors, paper colors and cu
 
 ## Local checks
 
-Open index.html directly, or render the Quarto site. Verify all six worlds, including inward growth and reflected winding, and return to original, Auto/English/Japanese, each preset, all world-specific shapes, custom palette, modulo filters, growth/morphing, and SVG/PNG/JSON exports. Re-render docs before merging.
+Open index.html directly, or render the Quarto site. Verify all six worlds (including inward growth and reflected winding) and return to original, Auto/English/Japanese, each preset, all world-specific shapes, custom palette, modulo filters, growth/morphing, and SVG/PNG/JSON exports. Re-render docs before merging.
