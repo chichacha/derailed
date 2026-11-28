@@ -9,13 +9,13 @@
 :root{color-scheme:light;--paper:#f4f0e5;--ink:#293c32;--muted:#58665b;--line:#d8d7c8;--accent:#a34e36;--panel:#fbf9f1;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--paper);color:var(--ink)}
 *{box-sizing:border-box}body{margin:0}main{max-width:1420px;margin:auto;padding:clamp(18px,4vw,60px)}a{color:inherit;text-underline-offset:4px}header,.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}header a{font-size:.79rem;font-weight:750;text-decoration:none}.mono,.eyebrow,output{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.76rem;letter-spacing:.07em}.eyebrow{color:var(--accent);font-weight:700;text-transform:uppercase}h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.045em}h1{font-size:clamp(3.5rem,8.7vw,7.8rem);line-height:.88;margin:24px 0 0}h1 em{color:var(--accent);font-weight:400}h2{font-size:2.15rem;margin:5px 0 12px}h3{font-size:1.55rem;margin:0 0 6px}p{line-height:1.6;color:var(--muted)}.lede{font-size:clamp(1rem,2vw,1.2rem);max-width:680px;margin:22px 0 30px}.lab{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);gap:22px;align-items:start}.stage{border-radius:6px;overflow:hidden;background:#1b2925;color:#f2e9cf;min-width:0}.stage-top,.stage-foot{padding:17px 20px}.stage-top strong{font-family:Georgia,serif;font-weight:400;font-size:1.55rem}.stage svg{width:100%;height:auto;display:block;max-height:760px;aspect-ratio:1}.stage-foot{font-size:.76rem;min-height:50px;opacity:.9}.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px}.controls{display:grid;gap:17px}.field{display:grid;gap:7px}label,legend{font-weight:700;font-size:.82rem}fieldset{border:0;border-top:1px solid var(--line);padding:14px 0 0;margin:0;min-width:0;display:grid;gap:12px}legend{padding-right:8px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-size:.69rem}select,button,input{font:inherit}select,button,input[type=text],input[type=number]{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:4px;min-height:38px;padding:8px 10px;max-width:100%;min-width:0}button{cursor:pointer;font-size:.8rem;font-weight:650}button:hover,button[aria-pressed=true]{background:var(--ink);color:var(--paper)}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #b36f4a;outline-offset:3px}input[type=range]{width:100%;margin:3px 0;accent-color:var(--accent)}input[type=checkbox]{accent-color:var(--accent)}.buttons{display:flex;gap:6px;flex-wrap:wrap}.buttons button{flex:1}.tiny{font-size:.75rem;line-height:1.5;margin:0;color:var(--muted)}.swatches{display:flex;gap:4px;height:19px;border-radius:3px;overflow:hidden}.swatches i{flex:1}.gradient{height:10px;border-radius:3px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.stat{border-top:1px solid var(--line);padding:10px 0}.stat strong{display:block;font-family:Georgia,serif;font-size:clamp(1.2rem,3vw,1.85rem);font-weight:400;overflow-wrap:anywhere}.stat span{font-size:.72rem;color:var(--muted)}.twocol,.explain{display:grid;grid-template-columns:1fr 1fr;gap:12px}.explain{gap:24px;margin-top:34px}.explain article{border-top:1px solid var(--line);padding-top:16px}.formula{font-family:ui-monospace,monospace;line-height:1.9;background:#edece0;border-radius:4px;padding:10px;font-size:.83rem}.preset-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}.preset-grid button{text-align:left;padding:10px;line-height:1.35}.preset-grid span{display:block;font-size:.69rem;font-weight:400;opacity:.85}.error{color:#923b24;font-size:.78rem}.hidden,[hidden]{display:none!important}.stage .seed{pointer-events:none}footer{border-top:1px solid var(--line);margin-top:40px;padding-top:16px;font-size:.8rem;color:var(--muted)}@media(max-width:840px){.lab{grid-template-columns:1fr}.explain{grid-template-columns:1fr}.stage-top,.stage-foot{padding:13px}.controls{gap:14px}}@media(max-width:360px){.twocol{grid-template-columns:1fr}.stats{gap:6px}}
 
-/* A compact, artwork-first workspace: tabs are persistent, only their body scrolls. */
+/* Artwork on the left; composer and playback share a bounded right column. */
 .lab{gap:16px;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);align-items:start}
 .art-workspace{min-width:0;display:grid;gap:8px}
 .stage-top,.stage-foot{padding:9px 14px}
 .stage-top strong{font-size:1.35rem}
 .stage-foot{min-height:0;font-size:.72rem}
-.stage svg{width:100%;height:auto;max-height:clamp(160px,calc(100vh - 260px),660px);max-height:clamp(160px,calc(100dvh - 260px),660px)}
+.stage svg{width:100%;height:auto;max-height:clamp(160px,calc(100vh - 145px),660px);max-height:clamp(160px,calc(100dvh - 145px),660px)}
 .quick-timeline{padding:10px 12px;gap:4px}
 .quick-timeline .buttons{flex-wrap:nowrap;gap:5px}
 .quick-timeline .buttons button{padding:6px 7px;min-height:32px;font-size:.73rem;white-space:nowrap}
@@ -25,14 +25,16 @@
 .stat{padding:5px 0;border-top:1px solid var(--line)}
 .stat strong{font-size:1.3rem}
 .stat span{font-size:.68rem}
-.controls{padding:0;display:flex;flex-direction:column;gap:0;min-width:0;overflow:hidden}
+.control-workspace{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+.controls{padding:0;display:flex;flex-direction:column;gap:0;min-width:0;min-height:0;overflow:hidden;flex:0 1 auto}
+.control-workspace .quick-timeline{flex:none}
 .composer-head{padding:13px 14px 0;flex:none;background:var(--panel)}
 .composer-head h2{font-size:1.85rem;margin:3px 0 10px}
 .composer-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .composer-tabs button{padding:7px 4px;min-height:32px;font-size:.75rem;font-weight:650;border:1px solid transparent;border-radius:3px;white-space:nowrap}
 .composer-tabs button[aria-selected="true"]{background:var(--ink);color:var(--paper)}
 .composer-tabs button:focus-visible{outline-offset:-2px}
-.composer-body{min-height:0;padding:12px 14px 15px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.composer-body{flex:0 1 auto;min-height:0;padding:12px 14px 15px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .tab-pane{min-width:0}
 .tab-pane fieldset{border:0;padding:0;gap:10px}
 .tab-pane legend{margin-bottom:8px}
@@ -42,8 +44,8 @@
 .tab-pane .tiny{font-size:.72rem;line-height:1.4}
 .tab-pane .preset-grid button{padding:9px}
 @media(min-width:841px) and (min-height:520px){
- .art-workspace,.controls{position:sticky;top:10px}
- .controls{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}
+ .art-workspace,.control-workspace{position:sticky;top:10px}
+ .control-workspace{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}
 }
 @media(min-width:1150px){.composer-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:840px){
@@ -57,9 +59,9 @@
  .art-workspace{position:sticky;top:0;z-index:2;background:var(--paper);padding-bottom:4px}
  .stage svg{max-height:clamp(150px,32vh,320px);max-height:clamp(150px,32dvh,320px)}
  .stage-foot{display:none}
- .composer-body :is(input,select,button),.composer-head,.composer-body{scroll-margin-top:58vh}
+ .composer-body :is(input,select,button),.composer-head,.composer-body,.quick-timeline :is(input,button){scroll-margin-top:calc(32vh + 95px)}
 }
-@media(max-width:380px){.quick-timeline .buttons{flex-wrap:wrap}.quick-timeline .buttons button{flex:1 1 40%}.stats{gap:5px}.stat strong{font-size:1.1rem}}
+@media(max-width:380px){.quick-timeline .buttons{flex-wrap:wrap}.quick-timeline .buttons button{flex:1 1 28%}.stats{gap:5px}.stat strong{font-size:1.1rem}}
 
 </style>
 </head>
@@ -76,13 +78,9 @@
 <svg id="art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-labelledby="artSvgTitle artSvgDesc"><title id="artSvgTitle">A mathematical garden</title><desc id="artSvgDesc">A radial pattern of seeds generated from a divergence angle and a power-law growth rule.</desc><rect id="artBg" width="800" height="800" fill="#1b2925"/><g id="guideLayer"></g><g id="seedLayer"></g><g id="annotationLayer"></g></svg>
 <div class="stage-foot between"><span id="stageNote">Every seed keeps its original index.</span><span id="motionNote" role="status">Ready to grow.</span></div>
 </div>
-<div class="panel field quick-timeline">
-<div class="between"><label for="progress">Growth timeline</label><output id="progressVal" for="progress">100%</output></div>
-<input id="progress" type="range" min="0" max="1000" value="1000" aria-label="Growth timeline">
-<div class="buttons"><button id="grow" type="button">▶ Grow</button><button id="pause" type="button" disabled>Pause</button><button id="rewind" type="button">Rewind</button><button type="button" id="motionShortcut" aria-label="Open advanced motion settings">Motion ↗</button></div>
-</div>
 <div class="stats"><div class="stat"><strong id="statPlanted">900</strong><span>seed positions revealed</span></div><div class="stat"><strong id="statVisible">900</strong><span>marks visible after filtering</span></div><div class="stat"><strong id="statAngle">137.508°</strong><span>divergence angle</span></div></div>
 </div>
+<div class="control-workspace">
 <aside class="panel controls" aria-label="Garden composer">
 <div class="composer-head"><span class="eyebrow">The composer</span><h2>Plant an idea.</h2><div class="composer-tabs" role="tablist" aria-label="Composer settings"><button type="button" id="tab-geometry" role="tab" aria-selected="true" aria-controls="pane-geometry" tabindex="0" data-tab="geometry">Geometry</button><button type="button" id="tab-seeds" role="tab" aria-selected="false" aria-controls="pane-seeds" tabindex="-1" data-tab="seeds">Shapes</button><button type="button" id="tab-color" role="tab" aria-selected="false" aria-controls="pane-color" tabindex="-1" data-tab="color">Color</button><button type="button" id="tab-presets" role="tab" aria-selected="false" aria-controls="pane-presets" tabindex="-1" data-tab="presets">Presets</button><button type="button" id="tab-motion" role="tab" aria-selected="false" aria-controls="pane-motion" tabindex="-1" data-tab="motion">Motion</button><button type="button" id="tab-export" role="tab" aria-selected="false" aria-controls="pane-export" tabindex="-1" data-tab="export">Export</button></div></div>
 <div class="composer-body" id="composerBody">
@@ -108,10 +106,17 @@
 <section class="tab-pane" id="pane-presets" role="tabpanel" aria-labelledby="tab-presets" hidden><fieldset><legend>Choose a garden</legend><div class="preset-grid" id="presets"><button data-preset="sunflower">The Sunflower<span>Golden angle · radial gradient</span></button><button data-preset="eccentric">Eccentric Garden<span>Near-golden · repeating colors</span></button><button data-preset="prime">The Prime Garden<span>Prime-indexed seeds only</span></button><button data-preset="spiral">The Spiral Garden<span>Linear radial growth</span></button><button data-preset="porcelain">Blue Porcelain<span>Geometric petals · pale paper</span></button><button data-preset="confetti">Modular Confetti<span>Mixed shapes · modulo seven</span></button></div><p class="tiny">Every preset is editable. Choose a garden, then use Geometry, Shapes and Color to make it yours.</p></fieldset></section>
 <section class="tab-pane" id="pane-motion" role="tabpanel" aria-labelledby="tab-motion" hidden><fieldset><legend>Animate the garden</legend><div class="twocol"><div class="field"><label for="duration">Animation duration</label><select id="duration"><option value="4">4 seconds</option><option value="8" selected>8 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></div><div class="field"><label for="morphTarget">Morph to angle (°)</label><input id="morphTarget" type="number" min="0" max="360" step=".001" value="138.2"></div></div>
 <div class="buttons"><button id="morph" type="button">↝ Animate angle</button><button id="goldenReturn" type="button">Return to golden angle</button></div>
-<p class="tiny">During growth the final garden radius stays fixed. Scrub the timeline to inspect a moment. Angle animation moves the same indexed seeds rather than regenerating them randomly.</p><p class="tiny">Use the compact growth timeline beneath the artwork to play, pause or rewind.</p></fieldset></section>
+<p class="tiny">During growth the final garden radius stays fixed. Scrub the timeline to inspect a moment. Angle animation moves the same indexed seeds rather than regenerating them randomly.</p><p class="tiny">Use the growth timeline below the composer to grow, pause, resume, or scrub to any point. Grow starts again from zero.</p></fieldset></section>
 <section class="tab-pane" id="pane-export" role="tabpanel" aria-labelledby="tab-export" hidden><fieldset><legend>04 / Take the garden home</legend><div class="buttons"><button id="svgExport">SVG</button><button id="pngExport">PNG</button><button id="jsonExport">JSON</button></div><p class="tiny" id="exportStatus" role="status">Vector artwork, 2400 × 2400 PNG, or a reproducible recipe.</p><button id="reset">Reset to Sunflower</button></fieldset></section>
 </div>
-</aside></section>
+</aside>
+<div class="panel field quick-timeline">
+<div class="between"><label for="progress">Growth timeline</label><output id="progressVal" for="progress">100%</output></div>
+<input id="progress" type="range" min="0" max="1000" value="1000" aria-label="Growth timeline">
+<div class="buttons"><button id="grow" type="button">▶ Grow</button><button id="pause" type="button" disabled>Pause</button><button type="button" id="motionShortcut" aria-label="Open advanced motion settings">Motion ↗</button></div>
+</div>
+</div>
+</section>
 <section class="explain">
 <article><div class="eyebrow">01 / A very small rule</div><h3>How a garden grows.</h3><p>Place each integer at an angle nα and a radius proportional to its index raised to a power. The golden angle is 360° / φ², approximately 137.508°. At p = 0.5, the area within a seed's radius grows linearly with its index. This is an idealized mathematical phyllotaxis model, not a simulation of all botanical growth.</p><div class="formula">θₙ = n × α<br>rₙ = R × (n / N)<sup>p</sup><br>xₙ = rₙ cos θₙ<br>yₙ = rₙ sin θₙ</div></article>
 <article><div class="eyebrow">02 / Two languages of color</div><h3>Gradients versus remainders.</h3><p>A radial gradient assigns color according to distance from the center. An index gradient follows the order of planting. Modulo coloring assigns a repeating palette based on the remainder of n divided by m. The geometry stays identical, yet neighboring colors can reveal entirely different spirals. Try m = 5, 8 and 13, then adjust the angle by just a fraction of a degree.</p></article>
@@ -310,7 +315,6 @@ $("grow").onclick=()=>startMotion("growth");
 $("morph").onclick=()=>{markCustom();const to=readNum("morphTarget",GOLDEN,0,360);$("morphTarget").value=to;startMotion("morph",to);};
 $("goldenReturn").onclick=()=>{markCustom();startMotion("morph",GOLDEN);};
 $("pause").onclick=()=>{if(!anim)return;if(anim.paused){anim.paused=false;anim.start=null;setMotion(anim.kind==="growth"?"Growing…":"Morphing angle…");raf=requestAnimationFrame(tick);}else{anim.paused=true;cancelAnimationFrame(raf);raf=0;setMotion("Paused.");}};
-$("rewind").onclick=()=>{cancelMotion("Rewound.");setProgress(0);render();};
 $("reset").onclick=()=>applyPreset("sunflower");
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$("exportStatus").textContent="Prepared "+name;}
 function filename(ext){return "full-circle-02-"+angle.toFixed(3).replace(".","p")+"-"+getState().shape+"-"+Math.floor(getState().count*progress+1e-8)+"."+ext;}
