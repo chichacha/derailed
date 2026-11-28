@@ -49,7 +49,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function svgNode(tag,attrs={},parent){const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(parent)parent.append(el);return el;}
 function readNum(id,fallback,min,max){const v=$(id).valueAsNumber;return clamp(Number.isFinite(v)?v:fallback,min,max);}
 function getState(){
- const s={angle,title,progress,world:world.id,language};for(const id of numeric)s[id]=+$(id).value;
+ const s={angle,title,progress,world:world.id,language,growthRule:$("growthRule").value||"normal"};for(const id of numeric)s[id]=+$(id).value;
  for(const id of selectIds)s[id]=$(id).value;for(const id of checkIds)s[id]=$(id).checked;
  s.filterMod=Math.round(readNum("filterMod",5,2,30));s.filterRem=Math.round(readNum("filterRem",0,0,s.filterMod-1));
  s.colors=(s.palette==="custom"?custom:palettes[s.palette]).slice();if(s.reverse)s.colors.reverse();return s;
@@ -95,12 +95,16 @@ function updateUI(s){
  for(const [id,v] of Object.entries({angleVal:s.angle.toFixed(3)+"°",countVal:s.count,powerVal:s.power.toFixed(2),sidesVal:s.sides,sizeVal:s.size.toFixed(2)+"×",opacityVal:s.opacity+"%",modVal:s.modulus,bandsVal:s.bands}))$(id).value=v;
  $("polygonField").hidden=s.shape!=="polygon";$("remainderFields").hidden=s.filter!=="remainder";$("modField").hidden=s.colorMode!=="modulo";$("bandsField").hidden=s.colorMode!=="rings";$("customColors").hidden=s.palette!=="custom";if(s.palette!=="custom")$("colorError").hidden=true;
  $("filterRem").max=s.filterMod-1;
+ $("growthRuleField").hidden=world.id!=="upside-down";
+ const lawNotes={normal:["r/R = tᵖ · original winding.","r/R = tᵖ · 元の巻き方。"],inward:["r/R = (1 − t)ᵖ · first seeds near the rim; last seed at the center.","r/R = (1 − t)ᵖ · 外周から中心へ。"],mirror:["r/R = tᵖ · θ = −nα · reflected winding.","r/R = tᵖ · θ = −nα · 反転した螺旋。"],inwardMirror:["r/R = (1 − t)ᵖ · θ = −nα · inward and reflected.","r/R = (1 − t)ᵖ · 中心へ向かう反転した螺旋。"]};
+ $("growthRuleNote").textContent=local(...lawNotes[s.growthRule]);
+
  const displayed=s.colorMode==="modulo"?Array.from({length:s.modulus},(_,i)=>groupColor(s.colors,i,s.modulus)):s.colorMode==="rings"?Array.from({length:s.bands},(_,i)=>groupColor(s.colors,i,s.bands)):s.colors;
  $("swatches").replaceChildren(...displayed.map((c,i)=>{const el=document.createElement("i");el.style.background=c;el.title=(s.colorMode==="modulo"?tr("Remainder")+" "+i+" · ":"")+c;return el;}));
  $("gradient").style.background="linear-gradient(90deg,"+s.colors.join(",")+")";
  const notes={radial:"Color = interpolated palette at r/R. Smooth transitions from the center to the edge.",index:"Color = interpolated palette at n/N. Follows planting order, not physical radius.",modulo:"Color group = n mod "+s.modulus+". "+s.modulus+" evenly sampled colors repeat in index order.",rings:"Color band = floor((r/R) × "+s.bands+"), capped at the final band.",prime:"Prime-indexed seeds use the final palette color; all other seeds use the first.",solid:"Every mark uses the first palette color."};
  const jpNotes={radial:"色 = r/R に応じた補間。中心から外側へ滑らかに変化。",index:"色 = n/N に応じた補間。距離ではなく種の番号順。",modulo:"色のグループ = n mod "+s.modulus+"。"+s.modulus+" 色を番号順に繰り返す。",rings:"色帯 = floor((r/R) × "+s.bands+")。最外周は最後の色帯。",prime:"素数の種は配色の最後の色、その他は最初の色。",solid:"すべての種に最初の色を使用。"};
- $("colorNote").textContent=language==="ja"?jpNotes[s.colorMode]:notes[s.colorMode];$("artTitle").textContent=s.title;$("artMeta").textContent=s.angle.toFixed(3)+"° · p = "+s.power.toFixed(2);
+ $("colorNote").textContent=language==="ja"?jpNotes[s.colorMode]:notes[s.colorMode];$("artTitle").textContent=s.title;$("artMeta").textContent=s.angle.toFixed(3)+"° · p = "+s.power.toFixed(2)+(s.growthRule!=="normal"?" · "+tr(s.growthRule==="inward"?"Inward":s.growthRule==="mirror"?"Reflected":"Inward + reflected"):"");
 }
 function drawGuides(s,fg){
  const g=$("guideLayer");g.replaceChildren();
@@ -109,7 +113,14 @@ function drawGuides(s,fg){
  if(s.guides==="axis")for(let i=0;i<12;i++){const a=i*Math.PI/6;svgNode("line",{x1:C,y1:C,x2:C+R*Math.cos(a),y2:C+R*Math.sin(a),stroke:fg,"stroke-opacity":.17,"stroke-width":1},g);}
 }
 function textNode(parent,x,y,text,attrs={}){const el=svgNode("text",{x,y,...attrs},parent);el.textContent=text;return el;}
-function annotate(s,fg,n,visible){const g=$("annotationLayer");g.replaceChildren();if(!s.annotation)return;const attr={fill:fg,"font-family":"monospace","font-size":11,opacity:.8};textNode(g,22,27,"FULL CIRCLE / 02 · "+world.id.toUpperCase(),attr);textNode(g,778,778,s.angle.toFixed(3)+"° · "+n+"/"+s.count+" · "+visible+" MARKS",{"text-anchor":"end",...attr});}
+function annotate(s,fg,n,visible){const g=$("annotationLayer");g.replaceChildren();if(!s.annotation)return;const attr={fill:fg,"font-family":"monospace","font-size":11,opacity:.8};textNode(g,22,27,"FULL CIRCLE / 02 · "+world.id.toUpperCase()+(s.growthRule!=="normal"?" · "+s.growthRule.toUpperCase():""),attr);textNode(g,778,778,s.angle.toFixed(3)+"° · "+n+"/"+s.count+" · "+visible+" MARKS",{"text-anchor":"end",...attr});}
+// World geometry is explicit and independent of palette, motifs and language.
+function geometryFor(n,s){
+ const t=n/s.count, inward=s.growthRule==="inward"||s.growthRule==="inwardMirror";
+ const reflected=s.growthRule==="mirror"||s.growthRule==="inwardMirror";
+ const r=Math.pow(inward?1-t:t,s.power),a=(reflected?-1:1)*(n*s.angle%360)*Math.PI/180;
+ return {t,r,a,x:C+R*r*Math.cos(a),y:C+R*r*Math.sin(a)};
+}
 function render(){
  const s=getState(),limit=Math.floor(s.count*progress+1e-8),[bg,fg]=papers[s.paper],layer=$("seedLayer");
  $("stage").style.background=bg;$("stage").style.color=fg;$("artBg").setAttribute("fill",bg);
@@ -118,7 +129,7 @@ function render(){
  let visible=0;
  for(let n=1;n<=limit;n++){
   if(!included(n,s))continue;
-  const t=n/s.count,r=Math.pow(t,s.power),a=(n*s.angle%360)*Math.PI/180,x=C+R*r*Math.cos(a),y=C+R*r*Math.sin(a);
+  const {t,r,a,x,y}=geometryFor(n,s);
   const rot=s.orientation==="fixed"?0:s.orientation==="tangent"?a*180/Math.PI:s.orientation==="twist"?(n*23)%360:a*180/Math.PI+90;
   const multiplier=s.sizeMode==="outward"?.35+1.15*r:s.sizeMode==="inward"?1.5-1.05*r:s.sizeMode==="alternate"?(n%2?.65:1.25):1;
   const scale=radiusScale*multiplier,kind=markFor(n,s),fill=colorFor(n,t,r,s);
@@ -131,7 +142,7 @@ function render(){
  for(let i=visible;i<cache.length;i++)cache[i].style.display="none";
  drawGuides(s,fg);annotate(s,fg,limit,visible);
  $("statPlanted").textContent=limit.toLocaleString();$("statVisible").textContent=visible.toLocaleString();$("statAngle").textContent=s.angle.toFixed(3)+"°";
- $("stageNote").textContent=s.filter==="all"?tr("All indexed positions are visible."):local("Filtering "+s.filter+" · original positions preserved.","数を選択中 · 元の位置はそのまま。");
+ $("stageNote").textContent=(s.growthRule==="normal"?"":tr(s.growthRule==="inward"?"Inward":s.growthRule==="mirror"?"Reflected":"Inward + reflected")+" · ")+(s.filter==="all"?tr("All indexed positions are visible."):local("Filtering "+s.filter+" · positions preserved within this law.","数を選択中 · この成長則での位置はそのまま。"));
  $("artSvgDesc").textContent=local("A mathematical garden at "+s.angle.toFixed(3)+" degrees, with "+visible+" visible marks out of "+limit+" revealed seed positions.","開度 "+s.angle.toFixed(3)+"°、配置した "+limit+" 個の種のうち "+visible+" 個を表示中。");
 }
 function refresh(){const s=getState();updateUI(s);render();}
@@ -142,7 +153,7 @@ function tick(now){
  if(!anim||anim.paused)return;if(anim.start===null)anim.start=now-anim.elapsed;
  const elapsed=Math.min(anim.duration,now-anim.start),t=elapsed/anim.duration;anim.elapsed=elapsed;
  if(now-anim.last>=32||t===1){
-  anim.last=now;if(anim.kind==="growth"){setProgress(t);render();}else{setAngle(anim.from+(anim.to-anim.from)*t);$("angleVal").value=angle.toFixed(3)+"°";$("artMeta").textContent=angle.toFixed(3)+"° · p = "+(+$("power").value).toFixed(2);render();}
+  anim.last=now;if(anim.kind==="growth"){setProgress(t);render();}else{setAngle(anim.from+(anim.to-anim.from)*t);$("angleVal").value=angle.toFixed(3)+"°";$("artMeta").textContent=angle.toFixed(3)+"° · p = "+(+$("power").value).toFixed(2)+($("growthRule").value!=="normal"?" · "+tr($("growthRule").value==="inward"?"Inward":$("growthRule").value==="mirror"?"Reflected":"Inward + reflected"):"");render();}
  }
  if(t>=1){cancelMotion("Animation complete.");return;}raf=requestAnimationFrame(tick);
 }
@@ -153,7 +164,7 @@ function startMotion(kind,to){
  setMotion(kind==="growth"?"Growing…":"Morphing angle…");raf=requestAnimationFrame(tick);
 }
 function applyPreset(name){
- cancelMotion();lastPreset=name;customized=false;const s={...defaults,...presets[name]};title=s.title;setAngle(s.angle);setProgress(1);
+ cancelMotion();lastPreset=name;customized=false;const s={...defaults,...presets[name]};title=s.title;setAngle(s.angle);setProgress(1);$("growthRule").value=presets[name].growthRule||"normal";
  for(const id of numeric)$(id).value=s[id];for(const id of selectIds)$(id).value=s[id];for(const id of checkIds)$(id).checked=s[id];$("morphTarget").value=138.2;
  $("presets").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.preset===name)));refresh();
 }
@@ -169,6 +180,7 @@ for(const id of [...numeric,...selectIds,...checkIds].filter(id=>id!=="duration"
   if(id==="palette"&&el.value==="custom")parseCustom();schedule();
  });
 }
+$("growthRule").onchange=()=>{cancelMotion();markCustom();refresh();};
 $("customColors").oninput=()=>{cancelMotion();markCustom();parseCustom();schedule();};
 $("progress").oninput=()=>{cancelMotion("Timeline scrubbed.");setProgress(+$("progress").value/1000);render();};
 $("grow").onclick=()=>startMotion("growth");
@@ -180,7 +192,7 @@ function download(blob,name){const url=URL.createObjectURL(blob),a=document.crea
 function filename(ext){return "full-circle-02-"+world.id+"-"+angle.toFixed(3).replace(".","p")+"-"+getState().shape+"-"+Math.floor(getState().count*progress+1e-8)+"."+ext;}
 function serialize(){render();const clone=$("art").cloneNode(true);clone.setAttribute("xmlns",NS);clone.setAttribute("width",800);clone.setAttribute("height",800);clone.querySelectorAll('[style*="display: none"]').forEach(el=>el.remove());return new XMLSerializer().serializeToString(clone);}
 $("svgExport").onclick=()=>download(new Blob([serialize()],{type:"image/svg+xml;charset=utf-8"}),filename("svg"));
-$("jsonExport").onclick=()=>download(new Blob([JSON.stringify({edition:2,model:"phyllotaxis",...getState(),paperColors:papers[$("paper").value],worldShapes:world.shapes,mixedShapes:world.mixed||mixed,radius:R,revealedPositions:Math.floor(getState().count*progress+1e-8)},null,2)],{type:"application/json"}),filename("json"));
+$("jsonExport").onclick=()=>download(new Blob([JSON.stringify({edition:2,model:"phyllotaxis",geometryVersion:2,...getState(),paperColors:papers[$("paper").value],worldShapes:world.shapes,mixedShapes:world.mixed||mixed,radius:R,revealedPositions:Math.floor(getState().count*progress+1e-8)},null,2)],{type:"application/json"}),filename("json"));
 $("pngExport").onclick=()=>{const name=filename("png"),u=URL.createObjectURL(new Blob([serialize()],{type:"image/svg+xml;charset=utf-8"})),img=new Image();img.onload=()=>{try{const canvas=document.createElement("canvas");canvas.width=canvas.height=2400;canvas.getContext("2d").drawImage(img,0,0,2400,2400);canvas.toBlob(b=>{if(b)download(b,name);else $("exportStatus").textContent=tr("PNG encoding failed.");});}catch(e){$("exportStatus").textContent=local("PNG export failed: ","PNG 出力エラー： ")+e.message;}finally{URL.revokeObjectURL(u);}};img.onerror=()=>{URL.revokeObjectURL(u);$("exportStatus").textContent=tr("Could not render artwork for PNG export.");};img.src=u;};
 
 const baseShapeOptions=Array.from($("shape").options).map(o=>({value:o.value,label:o.textContent}));
@@ -229,14 +241,15 @@ function updateLanguage(){
 function applyWorld(id,initial=false){
  const next=worlds[id];if(!next)return;
  const previous=getState(),p=next.presets[lastPreset]||next.presets.sunflower;
- cancelMotion("World changed. Geometry preserved.");
+ cancelMotion(previous.growthRule!==(p.growthRule||"normal")?"World changed. Growth law transformed.":"World changed. Geometry preserved.");
  world=next;palettes=world.palettes;papers=world.papers;presets=world.presets;defaults=world.defaults;
  document.documentElement.dataset.world=world.id;
  for(const [k,v] of Object.entries(world.theme))document.documentElement.style.setProperty("--"+k,v);
  custom=Object.values(palettes)[0].slice();$("customColors").value=custom.join(", ");$("colorError").hidden=true;
  rebuildArtOptions(p.shape,p.palette,p.paper);
  title=customized?world.customTitle:p.title;
- // Only appearance changes on a portal crossing. The integer positions, filter and timeline stay put.
+ // Preserve the base parameters and timeline; a destination may explicitly change the geometry law.
+ $("growthRule").value=p.growthRule||"normal";
  if(!initial){const appearance={...defaults,...p};for(const id of ["orientation","sizeMode","colorMode","size","modulus","bands"])$(id).value=appearance[id];setProgress(previous.progress);}
  $("worldSelect").value=id;updateLanguage();
 }
