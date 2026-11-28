@@ -135,5 +135,14 @@ window.GardenLocales.ja = {
   "All indexed positions are visible.": "すべての種を表示中。",
   "Use 2–12 six-digit hex colors, for example #e4c67f, #82a89b. Keeping the last valid palette.": "6桁のHEX色を2〜12個入力してください。例：#e4c67f, #82a89b。最後の有効な配色を保持します。",
   "PNG encoding failed.": "PNG の生成に失敗しました。",
-  "Could not render artwork for PNG export.": "PNG 出力用の作品を描画できませんでした。"
+  "Could not render artwork for PNG export.": "PNG 出力用の作品を描画できませんでした。",
+  "Growth law": "成長則",
+  "Outward · original": "外向き · 元の規則",
+  "Inward · edge to center": "内向き · 外周から中心へ",
+  "Outward · reflected": "外向き · 反転",
+  "Inward · reflected": "内向き · 反転",
+  "World changed. Growth law transformed.": "世界が変わりました。成長則も変化しました。",
+  "Inward": "内向き",
+  "Reflected": "反転",
+  "Inward + reflected": "内向き・反転"
 };
