@@ -78,6 +78,11 @@ html[data-world="japanese"] .composer-head h2{font-size:1.35rem;letter-spacing:.
 html[lang="ja"]{font-family:system-ui,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
 html[lang="ja"] .composer-tabs button{white-space:normal}
 @media(max-width:550px){.world-portal button{flex:1 1 100%}.portal-intro{flex:1 1 100%}}
+/* Worlds share the same compact workspace; typography adds a little character. */
+html[data-world="wonderland"] #worldTitle{font-style:italic;letter-spacing:-.055em}
+html[data-world="wonderland"] .world-subtitle{letter-spacing:.035em}
+html[data-world="midnight"] #worldTitle{letter-spacing:-.025em;font-weight:400}
+html[data-world="midnight"] .world-subtitle{letter-spacing:.06em}
 </style>
 </head>
 <body><main>
@@ -144,6 +149,8 @@ html[lang="ja"] .composer-tabs button{white-space:normal}
 </main>
 <script src="worlds/original.js"></script>
 <script src="worlds/japanese.js"></script>
+<script src="worlds/wonderland.js"></script>
+<script src="worlds/midnight.js"></script>
 <script src="locales/ja.js"></script>
 <script src="engine.js"></script>
 </body></html>
