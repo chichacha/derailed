@@ -160,7 +160,7 @@ window.GardenWorlds["japanese"] = {
       "paper": "sumiPaper"
     },
     "prime": {
-      "title": "素数の庭",
+      "title": "選ばれた数の庭",
       "angle": 137.50776405003785,
       "count": 1500,
       "power": 0.5,
@@ -214,7 +214,7 @@ window.GardenWorlds["japanese"] = {
   "descriptions": {
     "sunflower": "黄金角 · 抹茶と若葉 / Golden angle",
     "eccentric": "黄金角から少し外れて / A little off the golden angle",
-    "prime": "素数だけが咲く庭 / Only primes bloom",
+    "prime": "無数の種の中から、素数だけが花を咲かせる。 / Only the primes bloom",
     "spiral": "墨の螺旋 / Spirals in ink",
     "porcelain": "藍色の花びら / Indigo petals",
     "confetti": "余りが舞う花吹雪 / Remainders in bloom"
