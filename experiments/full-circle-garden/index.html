@@ -83,6 +83,11 @@ html[data-world="wonderland"] #worldTitle{font-style:italic;letter-spacing:-.055
 html[data-world="wonderland"] .world-subtitle{letter-spacing:.035em}
 html[data-world="midnight"] #worldTitle{letter-spacing:-.025em;font-weight:400}
 html[data-world="midnight"] .world-subtitle{letter-spacing:.06em}
+html[data-world="geometric"] h1,html[data-world="geometric"] h2,html[data-world="geometric"] h3,html[data-world="geometric"] .stage-top strong{font-family:system-ui,sans-serif;font-weight:750;letter-spacing:-.055em}
+html[data-world="geometric"] .stage,html[data-world="geometric"] .panel{border-radius:0}
+html[data-world="geometric"] .world-subtitle{font-family:system-ui,sans-serif;font-style:normal;letter-spacing:.08em;font-size:.95rem}
+html[data-world="upside-down"] #worldTitle{font-style:italic;letter-spacing:-.04em}
+html[data-world="upside-down"] .world-subtitle{letter-spacing:.04em}
 </style>
 </head>
 <body><main>
@@ -110,6 +115,7 @@ html[data-world="midnight"] .world-subtitle{letter-spacing:.06em}
 <div class="field"><div class="between"><label for="angle">Divergence angle</label><output id="angleVal" for="angle"></output></div><input id="angle" type="range" min="0" max="360" step=".001" value="137.508"><input id="angleExact" type="number" min="0" max="360" step="any" value="137.50776405003785" aria-label="Exact divergence angle in degrees"><div class="buttons" id="anglePresets"><button data-angle="120">120°</button><button data-angle="135">135°</button><button data-angle="golden">Golden</button><button data-angle="144">144°</button></div></div>
 <div class="field"><div class="between"><label for="count">Total seed positions</label><output id="countVal" for="count"></output></div><input id="count" type="range" min="20" max="2400" step="10" value="900"></div>
 <div class="field"><div class="between"><label for="power">Radial exponent p</label><output id="powerVal" for="power"></output></div><input id="power" type="range" min=".15" max="1.5" step=".01" value=".5"><div class="buttons" id="powerPresets"><button data-power=".25">Outer-heavy</button><button data-power=".5">√n</button><button data-power="1">Linear</button></div><p class="tiny">r = R × (n/N)<sup>p</sup>. With p = 0.5, equal index intervals occupy equal annular areas.</p></div>
+<div id="growthRuleField" class="field" hidden><label for="growthRule">Growth law</label><select id="growthRule"><option value="normal">Outward · original</option><option value="inward">Inward · edge to center</option><option value="mirror">Outward · reflected</option><option value="inwardMirror">Inward · reflected</option></select><p class="tiny" id="growthRuleNote"></p></div>
 <div class="field"><label for="filter">Number selection</label><select id="filter"><option value="all">All positions</option><option value="prime">Prime numbers</option><option value="composite">Composite numbers</option><option value="fibonacci">Fibonacci numbers</option><option value="square">Perfect squares</option><option value="remainder">A modulo remainder</option></select><div id="remainderFields" class="twocol" hidden><div class="field"><label for="filterMod">Modulus</label><input id="filterMod" type="number" min="2" max="30" step="1" value="5"></div><div class="field"><label for="filterRem">Remainder</label><input id="filterRem" type="number" min="0" max="4" step="1" value="0"></div></div><p class="tiny">Filtering preserves the original position of each integer; it does not pack the remaining marks together.</p></div>
 </fieldset></section>
 <section class="tab-pane" id="pane-seeds" role="tabpanel" aria-labelledby="tab-seeds" hidden><fieldset><legend>02 / The seed cabinet</legend>
@@ -151,6 +157,8 @@ html[data-world="midnight"] .world-subtitle{letter-spacing:.06em}
 <script src="worlds/japanese.js"></script>
 <script src="worlds/wonderland.js"></script>
 <script src="worlds/midnight.js"></script>
+<script src="worlds/geometric.js"></script>
+<script src="worlds/upside-down.js"></script>
 <script src="locales/ja.js"></script>
 <script src="engine.js"></script>
 </body></html>
