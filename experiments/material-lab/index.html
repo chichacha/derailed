@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Material Lab — DERAILED.</title>
+<style>
+:root{--paper:#f4f0e7;--ink:#292e28;--muted:#62675e;--line:#d7d1c5;--accent:#8b473c;font-family:system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}body{margin:0}main{max-width:1260px;margin:auto;padding:clamp(20px,5vw,65px)}a{color:inherit}header{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;letter-spacing:.12em}header a{text-decoration:none} .eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:800;margin:48px 0 12px}h1{font:normal clamp(56px,9vw,112px)/.9 Georgia,serif;letter-spacing:-.075em;margin:0}h2{font:normal 28px/1.05 Georgia,serif;letter-spacing:-.035em;margin:0 0 16px}p{line-height:1.6;color:var(--muted)}.intro{max-width:640px;font-size:17px;margin:20px 0 35px}.workspace{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);gap:26px;align-items:start}.panel{border:1px solid var(--line);background:#fbf8f0;padding:20px;border-radius:3px}.specimen{position:relative;display:grid;place-items:center;background:#e7e0d3;min-height:280px;aspect-ratio:1.2;overflow:hidden;padding:9%;isolation:isolate}.sample-wrap{width:100%;height:100%;position:relative;box-shadow:5px 9px 15px #292e2826,1px 2px 3px #292e2840;border-radius:2px;overflow:hidden}.sample-wrap canvas{width:100%;height:100%;display:block;object-fit:cover}.sample-wrap[data-shape="disc"]{border-radius:50%;aspect-ratio:1;width:min(100%,360px);height:auto}.sample-wrap[data-shape="disc"] canvas{aspect-ratio:1}.stamp{position:absolute;bottom:12px;left:14px;font-size:10px;letter-spacing:.15em;color:#4d5149}.meta{display:flex;justify-content:space-between;gap:12px;margin:16px 0 0;font-size:12px;align-items:center}.meta strong{font-size:18px}.quiet{font-size:12px;color:var(--muted)}.family{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}button,select,input{font:inherit;color:inherit}button,select{border:1px solid var(--line);background:#fbf8f0;border-radius:3px;padding:9px 10px}button{cursor:pointer}button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}.field{margin:19px 0}.field label,.label{font-size:11px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;display:block;margin-bottom:8px}.rangehead{display:flex;justify-content:space-between;align-items:center}.rangehead output{font-size:12px;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--accent)}input[type=color]{width:42px;height:36px;border:1px solid var(--line);padding:2px;background:transparent}select{width:100%}input[type=number]{width:100%;min-width:0;border:1px solid var(--line);padding:9px;background:transparent;border-radius:3px}.inline{display:flex;gap:8px;align-items:center}.inline>*{min-width:0}.inline input[type=number]{flex:1}.actions{display:flex;gap:7px;flex-wrap:wrap}.primary{background:var(--ink);color:#fff;border-color:var(--ink)}.swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin-top:18px}.swatch{padding:0;text-align:left;overflow:hidden;background:transparent;border:1px solid transparent}.swatch canvas{width:100%;display:block;aspect-ratio:1}.swatch span{display:block;padding:5px 2px;font-size:10px;letter-spacing:.035em}.swatch[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px;background:transparent;color:var(--ink);border-color:transparent}.section{margin-top:38px}.notes{display:grid;grid-template-columns:1fr 1fr;gap:18px;border-top:1px solid var(--line);padding-top:20px}.notes p{font-size:14px;margin:0}footer{margin-top:50px;font-size:12px;color:var(--muted)}@media(max-width:780px){.workspace{grid-template-columns:1fr}.notes{grid-template-columns:1fr}.specimen{min-height:0}.family{grid-template-columns:repeat(3,1fr)}}@media(max-width:400px){.panel{padding:12px}.swatches{gap:5px}.swatch span{font-size:9px}}
+</style></head>
+<body><main>
+<header><a href="../index.html">← DERAILED. / EXPERIMENTS</a><span>STUDIO / 01</span></header>
+<div class="eyebrow">Colour, matter &amp; mathematical accidents</div>
+<h1>Material Lab.</h1><p class="intro">A library of imaginary surfaces. What happens when a colour acquires a grain, a memory, a little imperfection? No photographs. Just mathematics, pigment and play.</p>
+<div class="workspace"><section class="panel" aria-label="Material specimen">
+<div class="specimen"><div class="sample-wrap" id="sampleWrap" data-shape="tile"><canvas id="sample" width="440" height="440" aria-label="Generated material texture"></canvas></div><span class="stamp">SPECIMEN / <span id="stamp">001</span></span></div>
+<div class="meta"><div><strong id="materialName">Washi</strong><div class="quiet" id="materialDesc"></div></div><button id="flat" aria-pressed="false">Flat colour</button></div>
+<div class="section"><div class="label">The same surface, in five pigments</div><div class="swatches" id="swatches"></div></div>
+</section><aside class="panel"><h2>Surface recipe</h2>
+<div class="label">01 / Material</div><div class="family" id="families"></div>
+<div class="field"><label for="palette">02 / Palette</label><select id="palette"></select><div class="inline" style="margin-top:8px"><input type="color" id="color" value="#a5ad91" aria-label="Custom pigment"><span id="hex" class="quiet"></span></div></div>
+<div class="field"><div class="rangehead"><label for="scale">03 / Pattern scale</label><output id="scaleOut"></output></div><input id="scale" type="range" min="0.5" max="3" step="0.05" value="1"></div>
+<div class="field"><div class="rangehead"><label for="strength">04 / Texture intensity</label><output id="strengthOut"></output></div><input id="strength" type="range" min="0" max="100" value="55"></div>
+<div class="field"><div class="rangehead"><label for="angle">05 / Direction</label><output id="angleOut"></output></div><input id="angle" type="range" min="0" max="180" value="25"></div>
+<div class="field"><label for="seed">06 / Random seed</label><div class="inline"><input id="seed" type="number" min="0" max="4294967295" step="1" value="173"><button id="shuffle">Reseed ↻</button></div></div>
+<div class="field"><div class="label">07 / Specimen form</div><div class="actions" id="shapes"><button data-shape="tile" aria-pressed="true">Tile</button><button data-shape="disc" aria-pressed="false">Disc</button></div></div>
+<div class="field"><div class="label">08 / Take it with you</div><div class="actions"><button class="primary" id="png">Texture PNG</button><button id="json">Recipe JSON</button><button id="import">Load recipe</button><input hidden type="file" id="file" accept=".json,application/json"></div><p class="quiet" id="status" role="status">PNG: 1024 × 1024, unlit texture. JSON: reproducible parameters.</p></div>
+</aside></div>
+<section class="section notes"><div><h2>From noise to matter.</h2><p id="explain"></p></div><div><h2>Not quite nature.</h2><p>These are material-inspired colour textures, not scans of physical surfaces. Each is built from seeded value noise, layered frequencies and a small set of mathematical rules. A seed remembers a pattern; a palette changes its personality. Pattern scale controls feature size, and direction rotates the underlying pattern.</p></div></section>
+<footer>DERAILED. / Material Lab / Edition 01 — one thing led to another.</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const materials={
+ grain:['Grain','Fine, quiet pigment variation.','A small amount of multi-scale value noise and independent pixel grain gives a flat pigment a soft, printed finish.'],
+ wood:['Wood','Long, flowing growth-like lines.','Directional noise and warped periodic bands imitate the elongated structure of wood grain.'],
+ marble:['Marble','Clouds and meandering mineral veins.','A warped sine field produces irregular veins, surrounded by broad, cloudy layers of noise.'],
+ washi:['Washi','Soft pulp, scattered paper fibres.','A low-contrast pulp field is layered with short, seeded curves to suggest the fibres of handmade paper.'],
+ ceramic:['Ceramic','Chalky pigment and tiny pores.','Broad mottling and rare dark speckles suggest a matte, unglazed ceramic surface.'],
+ textile:['Textile','Interlaced threads and subtle slubs.','Crossing periodic thread patterns with independently varied amplitudes and noise suggest a woven fabric.']
+};
+const palettes={'Quiet tea':['#e8dec8','#a5ad91','#c69680','#637d7b','#55544c'],'Forest floor':['#e4d6bd','#8f9b75','#a47c58','#4e6857','#3b4540'],'Mineral candy':['#edc0bf','#b9ccce','#d7ba76','#9a9ac4','#a5bca3'],'Ink & paper':['#f2e9d7','#c5b49a','#9da6a7','#65747e','#353c46'],'Terracotta studio':['#e9cfb0','#bf826d','#ac594a','#8e795f','#6d433a']};
+let material='washi',paletteName='Quiet tea',colors=[...palettes[paletteName]],selected=1,shape='tile',flat=false,frame=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t, smooth=t=>t*t*(3-2*t);
+function hash(x,y,s){let n=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(s,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295}
+function noise(x,y,s){let i=Math.floor(x),j=Math.floor(y),u=smooth(x-i),v=smooth(y-j);return lerp(lerp(hash(i,j,s),hash(i+1,j,s),u),lerp(hash(i,j+1,s),hash(i+1,j+1,s),u),v)}
+function fb(x,y,s){return .57*noise(x,y,s)+.28*noise(x*2.11,y*2.11,s+11)+.15*noise(x*4.27,y*4.27,s+23)}
+function rng(seed){let n=seed>>>0;return ()=>{n=(n+0x6d2b79f5)>>>0;let t=n;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296}}
+function recipe(){return {version:1,material,paletteName,colors:[...colors],selected,shape,scale:+$('scale').value,intensity:+$('strength').value/100,direction:+$('angle').value,seed:clamp(Math.floor(+$('seed').value)||0,0,4294967295)}}
+function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
+function render(canvas,r,color,flatView=false){const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ if(flatView||r.intensity===0){ctx.fillStyle=color;ctx.fillRect(0,0,w,h);return}
+ const im=ctx.createImageData(w,h),d=im.data,base=rgb(color),a=r.direction*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a),s=r.seed,scale=r.scale,k=r.intensity;
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){const u=i/w-.5,v=j/h-.5,x=(u*cs+v*sn)/scale,y=(-u*sn+v*cs)/scale;
+ const g=hash(Math.floor(i/w*2048),Math.floor(j/h*2048),s+99)-.5;
+ const cloud=fb(x*5,y*5,s)-.5;
+ let t=0;
+ switch(r.material){
+ case 'grain':t=cloud*.17+(noise(x*90,y*90,s+7)-.5)*.18+g*.20;break;
+ case 'wood':{const warp=fb(x*2,y*5,s+8),f=y*39+warp*5+noise(x*2,y*14,s+15)*1.7,band=Math.sin(f*6.283),lines=Math.pow(.5+.5*band,7);t=cloud*.27+(noise(x*3,y*110,s+6)-.5)*.30-.23*lines+.07+g*.045;break}
+ case 'marble':{const warp=fb(x*4,y*4,s+5),field=x*2.5+y*1.2+warp*3.4,vein=Math.exp(-Math.pow(Math.sin(field*3.14159)*13,2));const halo=Math.exp(-Math.pow(Math.sin(field*3.14159)*3,2));t=cloud*.48-.58*vein-.14*halo+.11+g*.035;break}
+ case 'washi':t=cloud*.18+(noise(x*45,y*45,s+5)-.5)*.12+g*.14;break;
+ case 'ceramic':t=cloud*.34+(noise(x*135,y*135,s+6)-.5)*.12+g*.10-(g<-.485?.32:0);break;
+ case 'textile':{const tx=Math.sin(x*115*6.283),ty=Math.sin(y*115*6.283),over=(Math.floor(x*115)+Math.floor(y*115))%2===0; t=(over?tx:ty)*.13+(over?ty:tx)*.05+cloud*.18+g*.06;break}
+ }
+ const p=(j*w+i)*4,delta=clamp(t*k,-.85,.85);
+ for(let c=0;c<3;c++)d[p+c]=delta<0?base[c]*(1+delta):lerp(base[c],255,delta);d[p+3]=255;
+ }ctx.putImageData(im,0,0);
+ if(r.material==='washi'){const random=rng(s+31),n=Math.round(350/scale),size=Math.min(w,h);
+ ctx.save();ctx.lineCap='round';for(let i=0;i<n;i++){let x=random()*w,y=random()*h,len=(.007+random()*.045)*size*scale,ang=a+(random()-.5)*Math.PI,dx=Math.cos(ang)*len,dy=Math.sin(ang)*len,bend=(random()-.5)*len*.6;ctx.strokeStyle=random()<.65?'rgba(73,52,33,'+(k*(.035+random()*.14))+')':'rgba(255,255,245,'+(k*(.06+random()*.22))+')';ctx.lineWidth=(.0007+random()*.0015)*size;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+dx*.5-dy*bend/len,y+dy*.5+dx*bend/len,x+dx,y+dy);ctx.stroke()}ctx.restore()}
+}
+function buttons(){for(const b of $('families').children)b.setAttribute('aria-pressed',String(b.dataset.material===material));for(const b of $('shapes').children)b.setAttribute('aria-pressed',String(b.dataset.shape===shape));$('flat').setAttribute('aria-pressed',String(flat));$('flat').textContent=flat?'Show texture':'Flat colour'}
+function draw(){frame=0;const r=recipe();$('sampleWrap').dataset.shape=shape;$('materialName').textContent=materials[material][0];$('materialDesc').textContent=materials[material][1];$('explain').textContent=materials[material][2];$('hex').textContent=colors[selected].toUpperCase();$('color').value=colors[selected];$('scaleOut').textContent=r.scale.toFixed(2)+'×';$('strengthOut').textContent=Math.round(r.intensity*100)+'%';$('angleOut').textContent=r.direction+'°';$('stamp').textContent=String(r.seed).padStart(3,'0');buttons();
+ render($('sample'),r,colors[selected],flat);
+ [...$('swatches').children].forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===selected));b.querySelector('span').textContent=colors[i].toUpperCase();render(b.querySelector('canvas'),r,colors[i],flat)});
+}
+function schedule(){if(!frame)frame=requestAnimationFrame(draw)}
+for(const [key,desc] of Object.entries(materials)){const b=document.createElement('button');b.textContent=desc[0];b.dataset.material=key;b.onclick=()=>{material=key;flat=false;schedule()};$('families').append(b)}
+for(const p of Object.keys(palettes)){const o=document.createElement('option');o.value=o.textContent=p;$('palette').append(o)}
+const custom=document.createElement('option');custom.value=custom.textContent='Custom';$('palette').append(custom);
+for(let i=0;i<5;i++){const b=document.createElement('button');b.className='swatch';b.setAttribute('aria-label','Select pigment '+(i+1));const c=document.createElement('canvas');c.width=c.height=148;const label=document.createElement('span');b.append(c,label);b.onclick=()=>{selected=i;schedule()};$('swatches').append(b)}
+$('palette').value=paletteName;$('palette').onchange=()=>{paletteName=$('palette').value;if(palettes[paletteName])colors=[...palettes[paletteName]];schedule()};
+$('color').oninput=()=>{colors[selected]=$('color').value;paletteName='Custom';$('palette').value='Custom';schedule()};
+for(const id of ['scale','strength','angle','seed'])$(id).addEventListener('input',schedule);
+$('seed').addEventListener('change',()=>{$('seed').value=recipe().seed;schedule()});
+$('shuffle').onclick=()=>{$('seed').value=Math.floor(Math.random()*4294967296);schedule()};
+$('flat').onclick=()=>{flat=!flat;schedule()};
+for(const b of $('shapes').children)b.onclick=()=>{shape=b.dataset.shape;schedule()};
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$('png').onclick=()=>{const r=recipe(),c=document.createElement('canvas');c.width=c.height=1024;render(c,r,colors[selected]);c.toBlob(b=>{if(b)download(b,'material-'+r.material+'-'+r.seed+'.png');else $('status').textContent='PNG export failed.'},'image/png')};
+$('json').onclick=()=>{const r=recipe();download(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}),'material-'+r.material+'-'+r.seed+'.json')};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async()=>{try{const f=$('file').files[0];if(!f)return;const r=JSON.parse(await f.text());if(r.version!==1||!Object.hasOwn(materials,r.material)||!Array.isArray(r.colors)||r.colors.length!==5||!r.colors.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c))||!Number.isInteger(r.selected)||r.selected<0||r.selected>4||!['tile','disc'].includes(r.shape)||!Number.isFinite(r.scale)||r.scale<.5||r.scale>3||!Number.isFinite(r.intensity)||r.intensity<0||r.intensity>1||!Number.isFinite(r.direction)||r.direction<0||r.direction>180||!Number.isInteger(r.seed)||r.seed<0||r.seed>4294967295)throw Error('Invalid version 1 material recipe');material=r.material;colors=[...r.colors];selected=r.selected;shape=r.shape;paletteName=Object.hasOwn(palettes,r.paletteName)&&palettes[r.paletteName].every((c,i)=>c.toLowerCase()===colors[i].toLowerCase())?r.paletteName:'Custom';$('palette').value=paletteName;$('scale').value=r.scale;$('strength').value=Math.round(r.intensity*100);$('angle').value=r.direction;$('seed').value=r.seed;flat=false;schedule();$('status').textContent='Recipe loaded.'}catch(e){$('status').textContent='Could not load recipe: '+e.message}finally{$('file').value=''}};
+draw();
+</script></body></html>
