@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A spatial study of phyllotaxis. Turn golden-angle arrangements into interactive mathematical sculptures.">
+<title>Full Circle — The Shape of Numbers · DERAILED.</title>
+<style>
+:root{color-scheme:light;--paper:#f2eee5;--ink:#263a38;--muted:#586765;--line:#d7d2c7;--panel:#faf7ef;--accent:#a65238;font-family:system-ui,-apple-system,sans-serif;background:var(--paper);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}main{max-width:1440px;margin:auto;padding:clamp(16px,4vw,58px)}a{color:inherit;text-underline-offset:4px}header,footer,.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}header a{font-size:.78rem;font-weight:700;text-decoration:none}.eyebrow,.mono,output{font:600 .72rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.09em}.eyebrow{color:var(--accent);text-transform:uppercase}h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.04em}h1{font-size:clamp(3.5rem,8vw,7.6rem);line-height:.9;margin:15px 0}h1 em{font-weight:400;color:var(--accent)}h2{font-size:1.75rem;margin:0 0 10px}h3{font-size:1.3rem;margin:0 0 6px}p{color:var(--muted);line-height:1.6}.jp{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:1.35rem;letter-spacing:.19em;margin:0}.intro{max-width:700px;font-size:1.06rem;margin:14px 0 24px}.lab{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(305px,1fr);gap:16px;align-items:start}.art{min-width:0;display:grid;gap:8px}.stage{background:#192c36;color:#eae5d8;border-radius:8px;overflow:hidden}.stage-head,.stage-foot{padding:13px 16px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.stage-head strong{font:400 1.3rem Georgia,serif}.canvas-wrap{height:clamp(320px,60vh,650px);position:relative;overflow:hidden}.canvas-wrap canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}.canvas-wrap .message{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;font-size:.9rem;line-height:1.6;pointer-events:none}.canvas-wrap .message[hidden]{display:none}.stage-foot{font-size:.72rem;color:#e0e4df;opacity:.88}.panel{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:16px;min-width:0}.controls{display:grid;gap:15px}.worlds{display:grid;grid-template-columns:1fr 1fr;gap:7px}.worlds button{text-align:left;min-height:60px;line-height:1.35}.worlds span{display:block;font-weight:400;font-size:.7rem;opacity:.85}.field{display:grid;gap:5px;min-width:0}label,legend{font-weight:700;font-size:.78rem}fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 0;margin:0;min-width:0;display:grid;gap:10px}legend{padding-right:8px;text-transform:uppercase;letter-spacing:.1em;font-size:.66rem;color:var(--accent)}button,select,input{font:inherit;color:var(--ink)}button,select{min-height:35px;background:transparent;border:1px solid var(--line);border-radius:4px;padding:7px 9px;max-width:100%;font-size:.8rem}button{cursor:pointer;font-weight:650}button:hover,button[aria-pressed=true]{background:var(--ink);color:var(--paper)}button:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}input[type=range]{width:100%;margin:2px 0;accent-color:var(--accent)}input[type=checkbox]{accent-color:var(--accent)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}.buttons{display:flex;gap:6px;flex-wrap:wrap}.buttons button{flex:1}.small{font-size:.76rem;margin:0;line-height:1.5}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{border-top:1px solid var(--line);padding:8px 0}.stat strong{font:400 clamp(1.1rem,2.5vw,1.65rem) Georgia,serif;display:block}.stat span{font-size:.71rem;color:var(--muted)}.swatches{display:flex;height:15px;border-radius:3px;overflow:hidden}.swatches i{flex:1}.explain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:36px 0}.explain article{border-top:1px solid var(--line);padding-top:14px}.formula{font: .8rem/1.75 ui-monospace,monospace;background:#e8e7dd;padding:10px;border-radius:4px;overflow-wrap:anywhere}footer{margin-top:30px;border-top:1px solid var(--line);padding-top:14px;font-size:.75rem;color:var(--muted)}#status{min-height:1.5em}
+@media(min-width:900px){.art{position:sticky;top:12px}}@media(max-width:899px){.lab{grid-template-columns:1fr}.canvas-wrap{height:clamp(280px,53vh,540px)}.explain{grid-template-columns:1fr}}@media(max-width:420px){.pair{grid-template-columns:1fr}.stage-head,.stage-foot{padding:10px}.panel{padding:12px}}
+
+.worlds button{min-height:43px}.worlds span{display:none}.growth-panel{padding:13px 16px;background:var(--panel);border:1px solid var(--line);border-radius:7px;display:grid;gap:8px}.growth-panel h3{margin:0;font-size:1.15rem}.growth-panel button{min-width:96px}.growth-panel .between{gap:6px}.growth-panel input{margin:4px 0}.play-tip{position:fixed;z-index:1000;width:max-content;max-width:min(280px,calc(100vw - 24px));background:#263a38;color:#f2eee5;padding:10px 12px;border:1px solid #64756e;border-radius:5px;box-shadow:0 5px 20px #263a3828;pointer-events:none;visibility:hidden;opacity:0;transition:opacity .12s ease;font-size:.76rem;line-height:1.55}.play-tip.visible{visibility:visible;opacity:1}.play-tip strong{display:block;color:#edc783;text-transform:uppercase;letter-spacing:.09em;font-size:.65rem;margin-bottom:4px}.play-tip p{margin:0;color:inherit;font:inherit}.explain{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:899px){.explain{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){.play-tip{transition:none}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}
+</script>
+</head>
+<body><main>
+<header><a href="../index.html">← DERAILED. / Experiments</a><a href="../full-circle-garden/index.html">Edition 02 · The Garden of Numbers ↗</a><span class="mono">FULL CIRCLE / 03</span></header>
+<section style="margin-top:30px"><div class="eyebrow">A spatial study of mathematical growth</div>
+<h1>The Shape of <em>Numbers.</em></h1><p class="jp" lang="ja">数のかたち</p>
+<p class="intro">What happens when mathematics escapes the plane? A seed, a familiar angle, and a new dimension. Wander through eight imaginary sculpture galleries, or compose a world of your own.</p></section>
+<noscript><p>Enable JavaScript to enter the sculpture studio.</p></noscript>
+<div class="lab">
+<div class="art">
+<section class="stage" aria-label="Interactive three-dimensional sculpture">
+<div class="stage-head"><div><div class="mono" id="worldKicker">OBJECT 01 / 染付</div><strong id="worldTitle">The Porcelain Planet</strong></div><span class="mono" id="shapeTag">SPHERE</span></div>
+<div class="canvas-wrap" id="viewport"><div class="message" id="loading">Preparing the gallery…<br>Three.js requires a network connection on first load.</div></div>
+<div class="stage-foot"><span>Drag to orbit · pinch / scroll to zoom · right-drag to pan</span><span class="mono">Z ↑ / X–Y PLANE</span></div>
+</section>
+<div class="panel buttons" aria-label="Camera views"><button id="orbit" type="button" aria-pressed="false">Auto orbit</button><button id="top" type="button">Top</button><button id="front" type="button">Front</button><button id="resetView" type="button">Reset view</button></div>
+<section class="growth-panel" aria-label="Reveal the growth"><div class="between"><h3>Reveal the growth</h3><output id="growthOut" for="growth">720 / 720</output><button id="playGrowth" type="button" aria-pressed="false">Grow ↗</button></div><input id="growth" aria-label="Reveal the growth" type="range" min="0" max="100" step="1" value="100"></section>
+<div class="stats"><div class="stat"><strong id="statCount">720</strong><span>Seeds</span></div><div class="stat"><strong id="statAngle">137.508°</strong><span>Golden angle</span></div><div class="stat"><strong id="statPrime">—</strong><span>Prime indices</span></div></div>
+</div>
+<aside class="panel controls" id="controls" inert>
+<div><div class="eyebrow">The parallel galleries</div><h2>Compose a sculpture</h2>
+<div class="worlds" id="worlds">
+<button type="button" data-world="porcelain" aria-pressed="true">01 · Porcelain Planet<span>染付の惑星 · cobalt &amp; ivory</span></button>
+<button type="button" data-world="tower" aria-pressed="false">02 · Tower of Numbers<span>Gold and quiet architecture</span></button>
+<button type="button" data-world="midnight" aria-pressed="false">03 · Midnight Observatory<span>A luminous constellation</span></button>
+<button type="button" data-world="botanical" aria-pressed="false">04 · Impossible Botanical<span>A sculpted imaginary plant</span></button>
+<button type="button" data-world="loom" aria-pressed="false">05 · Golden Loom</button>
+<button type="button" data-world="ocean" aria-pressed="false">06 · Ocean of Numbers</button>
+<button type="button" data-world="lacquer" aria-pressed="false">07 · Lacquered Universe</button>
+<button type="button" data-world="silent" aria-pressed="false">08 · Silent Geometry</button>
+</div></div>
+<fieldset><legend>01 / Geometry</legend>
+<div class="field"><label for="shape">Surface</label><select id="shape"><option value="disc">Disc · Vogel spiral</option><option value="dome">Dome · hemisphere</option><option value="sphere" selected>Sphere · Fibonacci sphere</option><option value="cylinder">Cylinder · tower</option><option value="cone">Cone · pinecone</option><option value="bloom">Bloom · invented botanical</option></select></div>
+<div class="field"><div class="between"><label for="angle">Divergence angle</label><output id="angleOut" for="angle">137.508°</output></div><input id="angle" type="range" min="0" max="180" step=".001" value="137.508"><div class="buttons"><button id="golden" type="button">Golden angle</button><button id="rational" type="button">135°</button><button id="rightAngle" type="button">90°</button></div></div>
+<div class="field"><div class="between"><label for="count">Seed count</label><output id="countOut" for="count">720</output></div><input id="count" type="range" min="60" max="1800" step="20" value="720"></div>
+<div class="field"><div class="between"><label for="size">Seed scale</label><output id="sizeOut" for="size">1.00×</output></div><input id="size" type="range" min=".3" max="1.8" step=".05" value="1"></div>
+<label><input id="morph" type="checkbox" checked> Morph smoothly between surfaces</label>
+</fieldset>
+<fieldset><legend>02 / Material &amp; number patterns</legend>
+<div class="pair"><div class="field"><label for="seed">Seed shape</label><select id="seed"><option value="bead">Bead</option><option value="petal">Petal</option><option value="crystal">Crystal</option><option value="cube">Cube</option></select></div>
+<div class="field"><label for="finish">Finish</label><select id="finish"><option value="ceramic">Glazed ceramic</option><option value="satin">Satin</option><option value="brass">Brushed metal</option><option value="luminous">Luminous</option><option value="glass">Sea glass</option><option value="lacquer">Gloss lacquer</option><option value="matte">Matte porcelain</option></select></div></div>
+<div class="field"><label for="palette">Palette</label><select id="palette"><option value="porcelain">Cobalt &amp; ivory</option><option value="gold">Brass &amp; ink</option><option value="night">Midnight aurora</option><option value="botanic">Moss &amp; coral</option><option value="mono">Monochrome</option><option value="ocean">Sea glass &amp; kelp</option><option value="lacquer">Vermilion &amp; gold</option><option value="ivory">Quiet ivory</option></select><div class="swatches" id="swatches" aria-hidden="true"></div></div>
+<div class="pair"><div class="field"><label for="pattern">Colour by</label><select id="pattern"><option value="prime">Prime indices</option><option value="gradient">Gradient</option><option value="modulo">Index modulo</option><option value="single">Single colour</option></select></div><div class="field"><label for="modulo">Modulo divisor</label><select id="modulo"><option>2</option><option>3</option><option>4</option><option selected>5</option><option>7</option><option>11</option></select></div></div>
+
+<label><input id="guides" type="checkbox"> Show X, Y, Z axes</label>
+</fieldset>
+<fieldset><legend>03 / The hidden pathways</legend>
+<div class="field"><label for="threads">Fibonacci threads</label><select id="threads"><option value="off">None</option><option value="5">5</option><option value="8">8</option><option value="13">13</option><option value="21">21</option><option value="34">34</option><option value="55">55</option><option value="8+13">8 + 13 · Woven</option><option value="13+21">13 + 21 · Woven</option><option value="21+34">21 + 34 · Woven</option><option value="34+55">34 + 55 · Woven</option></select></div>
+<label><input id="showSeeds" type="checkbox" checked> Show seeds</label>
+</fieldset>
+<fieldset><legend>04 / Take an object home</legend>
+<div class="buttons"><button id="exportGlb" type="button">Export GLB</button><button id="exportPng" type="button">Save PNG</button><button id="exportJson" type="button">Save recipe</button></div>
+
+<div id="status" class="small" role="status" aria-live="polite"></div>
+</fieldset>
+</aside></div>
+<section class="explain" aria-label="Mathematics of the sculpture">
+<article><div class="eyebrow">01 / One angle</div><h3>The same invisible rule</h3><p>Each new seed turns by the divergence angle. The golden angle is approximately 137.508°. Try 135° instead: rational multiples of a full turn make repeating angular spokes.</p><div class="formula">θᵢ = i × α<br>α = 360° × (1 − 1/φ)<br>φ = (1 + √5) / 2</div></article>
+<article><div class="eyebrow">02 / A new coordinate</div><h3>Escape the plane</h3><p>A flat Vogel spiral grows with the square root of the seed index. A sphere uses evenly spaced heights and adjusts the radius to stay on its surface. The golden-angle sphere approximates even surface coverage.</p><div class="formula">t = (i + ½) / N<br>z = R(1 − 2t)<br>r = √(R² − z²)<br>x = r cos θᵢ; y = r sin θᵢ</div></article>
+<article><div class="eyebrow">03 / An invented garden</div><h3>Rules become sculpture</h3><p>Different radius and height functions produce domes, towers and imaginary blooms. The bloom is an artistic parametric surface, not a botanical simulation. These arrangements sample surfaces rather than uniformly filling a volume.</p><p>See also <a href="../full-circle-lab/index.html">Edition 01</a> and <a href="../full-circle-garden/index.html">Edition 02</a>.</p></article>
+<article><div class="eyebrow">04 / The hidden pathways</div><h3>Numbers become threads</h3><p>Connect seed i to seed i + k, using a Fibonacci interval such as 13, 21 or 34. At the golden angle, these links can reveal families of spirals called parastichies. Two intervals create a woven appearance. The growth slider reveals a fixed arrangement in index order, rather than recomputing its positions. These sculptures are mathematical studies, not print-ready objects.</p><div class="formula">i → i + k<br>k ∈ {5, 8, 13, 21, 34, 55}</div></article>
+</section>
+<footer><span>DERAILED. · One thing led to another.</span><span>No fixed destination. / Full Circle 03</span></footer>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+const GOLDEN=360*(1-2/(1+Math.sqrt(5)));
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const worlds={
+ porcelain:{title:'The Porcelain Planet',kicker:'OBJECT 01 / 染付',note:'A globe of glazed cobalt and ivory seeds, inspired by Japanese blue-and-white porcelain.',shape:'sphere',seed:'bead',finish:'ceramic',palette:'porcelain',pattern:'prime',count:720,size:1,bg:0x192c36},
+ tower:{title:'The Tower of Numbers',kicker:'OBJECT 02 / ARCHITECTURE',note:'A mathematical tower: a golden-angle column of metal and ink, with modular rhythms.',shape:'cylinder',seed:'cube',finish:'brass',palette:'gold',pattern:'modulo',count:640,size:.85,bg:0x24231f},
+ midnight:{title:'The Midnight Observatory',kicker:'OBJECT 03 / 夜空',note:'An imagined constellation of luminous crystals on a spherical shell.',shape:'sphere',seed:'crystal',finish:'luminous',palette:'night',pattern:'prime',count:1000,size:.7,bg:0x101425},
+ botanical:{title:'The Impossible Botanical Garden',kicker:'OBJECT 04 / IMAGINARY SPECIMEN',note:'A sculpted plant that does not exist in nature. Change the angle to discover strange new growth.',shape:'bloom',seed:'petal',finish:'satin',palette:'botanic',pattern:'gradient',count:760,size:1.1,bg:0x1c302a},
+ loom:{title:'The Golden Loom',kicker:'OBJECT 05 / 黄金の織物',note:'Brass threads cross into two Fibonacci spiral families, like a textile woven around a mathematical globe.',shape:'sphere',seed:'bead',finish:'brass',palette:'gold',pattern:'single',count:800,size:.45,bg:0x201d19,threads:'21+34',showSeeds:true},
+ ocean:{title:'The Ocean of Numbers',kicker:'OBJECT 06 / 数の海',note:'Sea-glass beads float over a blue-green mathematical shell.',shape:'sphere',seed:'bead',finish:'glass',palette:'ocean',pattern:'gradient',count:680,size:1.15,bg:0x102e37},
+ lacquer:{title:'The Lacquered Universe',kicker:'OBJECT 07 / 漆の宇宙',note:'A dark lacquer-like shell, punctuated with vermilion and restrained gold.',shape:'sphere',seed:'bead',finish:'lacquer',palette:'lacquer',pattern:'prime',count:920,size:1.35,bg:0x221b1b},
+ silent:{title:'The Silent Geometry',kicker:'OBJECT 08 / 静寂の幾何学',note:'Matte ivory petals; light, shadow and form do the talking.',shape:'bloom',seed:'petal',finish:'matte',palette:'ivory',pattern:'single',count:760,size:1.1,bg:0x56554f}
+};
+const palettes={porcelain:['#eee8d8','#23518d','#577fb3','#b1c8e5','#143360'],gold:['#cf9b4e','#44382e','#efd29a','#92764d','#f2e7c8'],night:['#67769b','#dc8adf','#83cfe2','#f7db99','#8da3fa'],botanic:['#627b59','#d99879','#e1c891','#487d78','#a6b88a'],mono:['#b9bec3','#faf8ef','#808a94','#5b6774','#dde0df'],ocean:['#a6ddd4','#4ca5a4','#226c83','#88c4b5','#d0e7d3'],lacquer:['#241c20','#c94434','#cba358','#8e332d','#f1d4a2'],ivory:['#eee8d8','#dcd5c7','#bfb8a9','#faf5e9','#d4ccbb']};
+const descriptions={disc:'Disc',dome:'Hemisphere',sphere:'Sphere',cylinder:'Cylinder',cone:'Cone',bloom:'Parametric bloom'};
+function prime(n){if(n<2)return false;for(let k=2;k*k<=n;k++)if(n%k===0)return false;return true;}
+const primes=Array.from({length:1801},(_,i)=>prime(i));
+const visibleCount=s=>Math.max(0,Math.min(s.count,Math.floor(s.count*s.growth/100)));
+const intervals=s=>s.threads==='off'?[]:s.threads.split('+').map(Number);
+function threadPairs(s){const n=visibleCount(s),pairs=[];for(const [family,k] of intervals(s).entries())for(let i=0;i+k<n;i++)pairs.push({a:i,b:i+k,family});return pairs}
+const patternNotes={prime:'Seeds are numbered from 1. Prime indices have a contrasting colour; 1 is not prime.',gradient:'Colours interpolate along the seed sequence.',modulo:'Colour follows the remainder of index ÷ divisor; palette colours repeat if the divisor exceeds five.',single:'Every seed shares the first colour in the selected palette.'};
+let THREE,OrbitControls,GLTFExporter,mergeGeometries;
+try{
+ [THREE,{OrbitControls},{GLTFExporter},{mergeGeometries}]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/exporters/GLTFExporter.js'),import('three/addons/utils/BufferGeometryUtils.js')]);
+ init();
+}catch(error){console.error(error);$('loading').textContent='The 3D gallery could not start. Check your network connection and whether this browser supports WebGL, then reload.';}
+function setupTips(){
+ const hints={
+ shape:['Escape the plane',()=> 'Choose a mathematical surface. The same angle can inhabit very different worlds.'],
+ angle:['One angle, many worlds',()=> 'Change the turn between consecutive seeds. Rational angles can reveal repeating spokes.'],
+ golden:['Nature’s favourite turn',()=> 'Return to the golden angle, approximately 137.508°.'],
+ rational:['A little repetition',()=> '135° makes eight repeating angular directions.'],
+ rightAngle:['Four directions',()=> '90° creates four angular spokes.'],
+ count:['More inhabitants',()=> 'Choose how many seeds the complete sculpture contains. This recomputes their positions.'],
+ size:['A little breathing room',()=> 'Adjust the size of each seed without changing its position.'],
+ morph:['Change without breaking',()=> 'Interpolate between surfaces when the seed count stays the same.'],
+ seed:['Tiny objects, big possibilities',()=> 'Change the shape of each seed.'],
+ finish:['Light becomes material',()=> 'Change the way the surface reflects, transmits or emits light.'],
+ palette:['A change of mood',()=> 'Recolour the same mathematical arrangement.'],
+ pattern:['Give numbers a colour',()=>patternNotes[$('pattern').value]],
+ modulo:['The remainder is the rhythm',()=> 'Colour seeds according to the remainder of their index divided by this number.'],
+ guides:['A peek behind the curtain',()=> 'Show the X, Y and Z coordinate axes.'],
+ threads:['A mathematical loom',()=> 'Connect seed i to i + k at Fibonacci intervals. Pair two intervals to weave.'],
+ showSeeds:['Just the threads?',()=> 'Hide the seed solids to leave only the woven pathways.'],
+ growth:['Watch numbers grow',()=> 'Reveal seeds in index order without moving the existing ones.'],
+ playGrowth:['A sculpture in the making',()=> 'Grow from the current reveal level, or replay from zero when complete.'],
+ orbit:['A little gallery walk',()=> 'Let the camera slowly orbit the sculpture.'],
+ top:['From above',()=> 'Look down along the Z axis.'],
+ front:['Face to face',()=> 'View the sculpture from the front.'],
+ resetView:['Find your bearings',()=> 'Return to the original camera angle.'],
+ exportGlb:['A sculpture to take home',()=> 'Export visible seeds and threads as 3D geometry on their final target surface. Not print-ready.'],
+ exportPng:['A little souvenir',()=> 'Save the current camera view as an image.'],
+ exportJson:['Keep the recipe',()=> 'Save the sculpture settings, including growth, thread intervals and seed visibility.']
+ };
+ const tip=document.createElement('div');tip.className='play-tip';tip.setAttribute('aria-hidden','true');const heading=document.createElement('strong'),body=document.createElement('p');tip.append(heading,body);document.body.append(tip);
+ let active=null,hover=null,focus=null;
+ function hide(){tip.classList.remove('visible');active=null}
+ function reveal(el,target,title,desc){active=target;heading.textContent=title;body.textContent=desc();tip.classList.add('visible');const r=target.getBoundingClientRect(),b=tip.getBoundingClientRect();tip.style.left=Math.max(12,Math.min(r.left,innerWidth-b.width-12))+'px';let y=r.top-b.height-9;if(y<12)y=r.bottom+9;tip.style.top=Math.max(12,Math.min(y,innerHeight-b.height-12))+'px'}
+ function bind(el,title,desc,index){const target=el.closest('label')||el;const aid=document.createElement('span');aid.id='hint-'+index;aid.hidden=true;aid.textContent=desc();document.body.append(aid);el.setAttribute('aria-describedby',aid.id);const show=()=>{aid.textContent=desc();reveal(el,target,title,desc)};
+ target.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!e.buttons){hover=target;show()}});target.addEventListener('pointerleave',()=>{if(hover===target)hover=null;if(active===target&&focus!==target)hide()});el.addEventListener('focus',()=>{if(el.matches(':focus-visible')){focus=target;show()}});el.addEventListener('blur',()=>{if(focus===target)focus=null;if(active===target&&hover!==target)hide()});target.addEventListener('pointerdown',()=>{hover=null;focus=null;hide()})}
+ Object.entries(hints).forEach(([id,[title,desc]],i)=>bind($(id),title,desc,i));
+ document.querySelectorAll('[data-world]').forEach((el,i)=>{const w=worlds[el.dataset.world];bind(el,w.title,()=>w.note,'world-'+i)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){hover=null;focus=null;hide()}});window.addEventListener('scroll',hide,{passive:true});window.addEventListener('resize',hide);
+}
+function init(){
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+ $('viewport').appendChild(renderer.domElement);renderer.domElement.setAttribute('aria-label','Rotatable 3D mathematical sculpture');
+ const scene=new THREE.Scene();scene.background=new THREE.Color(worlds.porcelain.bg);
+ const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.up.set(0,0,1);
+ const orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;orbit.dampingFactor=.09;orbit.autoRotateSpeed=.7;orbit.minDistance=3;orbit.maxDistance=22;
+ scene.add(new THREE.HemisphereLight(0xf7f1e4,0x61758b,2.1));
+ const key=new THREE.DirectionalLight(0xfff1da,3.4);key.position.set(4,-5,7);scene.add(key);
+ const rim=new THREE.DirectionalLight(0x9fbaff,2.3);rim.position.set(-5,4,2);scene.add(rim);
+ const fill=new THREE.DirectionalLight(0xffffff,.9);fill.position.set(3,6,-2);scene.add(fill);
+ // A small studio environment gives metallic finishes something to reflect.
+ const envScene=new THREE.Scene();envScene.background=new THREE.Color(0x62676d);
+ const softboxes=[];
+ for(const [pos,w,h,col] of [[[4,-4,5],5,6,0xfff0d7],[[-4,3,2],4,5,0xc6e0ff],[[0,4,-4],6,2,0xf0eee4]]){
+   const box=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide}));
+   box.position.set(...pos);box.lookAt(0,0,0);envScene.add(box);softboxes.push(box);
+ }
+ const pmrem=new THREE.PMREMGenerator(renderer),env=pmrem.fromScene(envScene,.12);scene.environment=env.texture;pmrem.dispose();
+ for(const box of softboxes){box.geometry.dispose();box.material.dispose();}
+ const axes=new THREE.AxesHelper(3);axes.visible=false;scene.add(axes);
+ const root=new THREE.Group();root.name='Full Circle — The Shape of Numbers';scene.add(root);
+ let world='porcelain',mesh=null,geometry=null,material=null,from=[],target=[],current=[],started=0,transition=false,recipe=null;
+ const obj=new THREE.Object3D(),up=new THREE.Vector3(0,0,1);
+ const threadObject=new THREE.Object3D(),threadUp=new THREE.Vector3(0,1,0),delta=new THREE.Vector3();
+ const threadGeo=new THREE.CylinderGeometry(1,1,1,6,1),threadMaterial=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.62,roughness:.38});
+ const threadMesh=new THREE.InstancedMesh(threadGeo,threadMaterial,3600);threadMesh.count=0;threadMesh.frustumCulled=false;threadMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);root.add(threadMesh);
+ let growing=false,growStart=0,growFrom=0,lastVisible=-1;
+ const baseColors=()=>palettes[$('palette').value].map(c=>new THREE.Color(c));
+ function read(){return {world,shape:$('shape').value,angle:Number($('angle').value),count:Number($('count').value),size:Number($('size').value),seed:$('seed').value,finish:$('finish').value,palette:$('palette').value,pattern:$('pattern').value,modulo:Number($('modulo').value),growth:Number($('growth').value),threads:$('threads').value,showSeeds:$('showSeeds').checked}}
+ function positions(s){
+   return Array.from({length:s.count},(_,i)=>{
+     const t=(i+.5)/s.count,a=i*s.angle*Math.PI/180,R=2.15;
+     let r,z,nr,nz;
+     if(s.shape==='disc'){r=R*Math.sqrt(t);z=0;nr=0;nz=1;}
+     else if(s.shape==='dome'){z=R*(1-t);r=Math.sqrt(R*R-z*z);nr=r/R;nz=z/R;}
+     else if(s.shape==='sphere'){z=R*(1-2*t);r=Math.sqrt(R*R-z*z);nr=r/R;nz=z/R;}
+     else if(s.shape==='cylinder'){r=1.3;z=4.3*(t-.5);nr=1;nz=0;}
+     else if(s.shape==='cone'){r=1.85*Math.sqrt(t);z=2.15-4.3*Math.sqrt(t);nr=1;nz=1.85/4.3;}
+     else {r=(.44+1.25*Math.pow(Math.sin(Math.PI*t),.8))*(.83+.17*Math.cos(5*a+8*t));z=4.1*(t-.5)+.16*Math.sin(5*a+8*t);nr=1;nz=.25*Math.cos(Math.PI*t);}
+     return {p:new THREE.Vector3(r*Math.cos(a),r*Math.sin(a),z),n:new THREE.Vector3(nr*Math.cos(a),nr*Math.sin(a),nz).normalize()};
+   });
+ }
+ function makeGeometry(s){
+   if(s.seed==='bead')return new THREE.SphereGeometry(1,16,10);
+   if(s.seed==='petal'){const g=new THREE.SphereGeometry(1,16,10);g.scale(.65,1.45,.38);g.rotateX(.4);return g;}
+   if(s.seed==='crystal'){const g=new THREE.OctahedronGeometry(1,0);g.scale(.72,.72,1.35);return g;}
+   return new THREE.BoxGeometry(1.35,1.35,1.35);
+ }
+ function makeMaterial(s){
+   if(s.finish==='glass')return new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.35,metalness:0,transmission:.30,thickness:.16,ior:1.45,clearcoat:.25});
+   if(s.finish==='lacquer')return new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.18,metalness:.03,clearcoat:1,clearcoatRoughness:.12});
+   if(s.finish==='matte')return new THREE.MeshStandardMaterial({color:0xffffff,roughness:.94,metalness:0});
+   const props={ceramic:{roughness:.22,metalness:.04},satin:{roughness:.63,metalness:.05},brass:{roughness:.32,metalness:.78},luminous:{roughness:.35,metalness:.12,emissive:0x514d80,emissiveIntensity:.38}};
+   return new THREE.MeshStandardMaterial({color:0xffffff,...props[s.finish]});
+ }
+ function colorFor(i,s,colors){
+   if(s.pattern==='prime')return colors[primes[i+1]?(s.palette==='lacquer'&&i%3===0?2:1):0];
+   if(s.pattern==='modulo')return colors[((i+1)%s.modulo)%colors.length];
+   if(s.pattern==='gradient'){const u=i/Math.max(1,s.count-1)*(colors.length-1),lo=Math.floor(u);return colors[lo].clone().lerp(colors[Math.min(lo+1,colors.length-1)],u-lo);}
+   return colors[0];
+ }
+ function radius(s){return 1.55*s.size/Math.sqrt(s.count)*(s.shape==='disc'?.95:1.5);}
+ function matrices(data,s){
+   const scale=radius(s);
+   for(let i=0;i<data.length;i++){
+     obj.position.copy(data[i].p);obj.quaternion.setFromUnitVectors(up,data[i].n);obj.scale.setScalar(scale);
+     obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);
+   }
+   mesh.instanceMatrix.needsUpdate=true;
+   updateReveal(data,s);
+ }
+ function threadColor(s,family){return new THREE.Color(s.palette==='gold'?(family?'#efd29a':'#a97636'):s.palette==='lacquer'?(family?'#cba358':'#c94434'):palettes[s.palette][family?2:1])}
+ function threadMatrix(a,b,s){delta.subVectors(b,a);const length=delta.length();if(length<1e-8)return false;threadObject.position.copy(a).add(b).multiplyScalar(.5);threadObject.quaternion.setFromUnitVectors(threadUp,delta.normalize());const width=Math.max(.006,Math.min(.018,radius(s)*.16));threadObject.scale.set(width,length,width);threadObject.updateMatrix();return true}
+ function updateReveal(data,s){const n=visibleCount(s);mesh.count=n;mesh.visible=s.showSeeds;
+   let j=0;const colors=[threadColor(s,0),threadColor(s,1)];for(const p of threadPairs(s)){if(!data[p.a]||!data[p.b]||!threadMatrix(data[p.a].p,data[p.b].p,s))continue;threadMesh.setMatrixAt(j,threadObject.matrix);threadMesh.setColorAt(j,colors[p.family]);j++}
+   threadMesh.count=j;threadMesh.visible=j>0;threadMesh.instanceMatrix.needsUpdate=true;if(threadMesh.instanceColor)threadMesh.instanceColor.needsUpdate=true;
+   if(lastVisible!==n||$('growthOut').dataset.total!==String(s.count)){$('growthOut').textContent=n.toLocaleString('en')+' / '+s.count.toLocaleString('en');$('growthOut').dataset.total=s.count;lastVisible=n;}
+ }
+ function stopGrowth(){growing=false;$('playGrowth').textContent='Grow ↗';$('playGrowth').setAttribute('aria-pressed','false')}
+ function changeReveal(){if(!recipe)return;Object.assign(recipe,{growth:Number($('growth').value),threads:$('threads').value,showSeeds:$('showSeeds').checked});updateReveal(current,recipe)}
+
+ function updateUI(s){
+   $('angleOut').textContent=s.angle.toFixed(3)+'°';$('countOut').textContent=s.count;$('sizeOut').textContent=s.size.toFixed(2)+'×';
+   $('statCount').textContent=s.count.toLocaleString('en');$('statAngle').textContent=s.angle.toFixed(3)+'°';$('statAngle').nextElementSibling.textContent=Math.abs(s.angle-GOLDEN)<.001?'Golden angle':'Divergence angle';
+   $('statPrime').textContent=primes.slice(1,s.count+1).filter(Boolean).length;
+   $('shapeTag').textContent=descriptions[s.shape].toUpperCase();$('modulo').disabled=s.pattern!=='modulo';
+   $('swatches').replaceChildren(...palettes[s.palette].map(c=>{const el=document.createElement('i');el.style.background=c;return el;}));
+ }
+ function apply(animate=false){
+   const s=read(),next=positions(s),old=recipe,canMorph=animate&&$('morph').checked&&!reduced&&current.length===s.count;
+   if(!mesh||!old||old.count!==s.count||old.seed!==s.seed){
+     if(mesh){root.remove(mesh);mesh.dispose();geometry.dispose();material.dispose();}
+     geometry=makeGeometry(s);material=makeMaterial(s);mesh=new THREE.InstancedMesh(geometry,material,s.count);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;root.add(mesh);
+   }else if(old.finish!==s.finish){material.dispose();material=makeMaterial(s);mesh.material=material;}
+   const colors=baseColors();for(let i=0;i<s.count;i++)mesh.setColorAt(i,colorFor(i,s,colors));mesh.instanceColor.needsUpdate=true;
+   if(canMorph){from=current.map(v=>({p:v.p.clone(),n:v.n.clone()}));target=next;started=performance.now();transition=true;}
+   else{transition=false;current=next;matrices(current,s);}
+   recipe=s;updateUI(s);
+ }
+ function setWorld(name){
+   stopGrowth();world=name;const w=worlds[name];for(const k of ['shape','seed','finish','palette','pattern','count','size'])$(k).value=w[k];
+   $('angle').value=GOLDEN.toFixed(3);$('modulo').value='5';
+   $('worldTitle').textContent=w.title;$('worldKicker').textContent=w.kicker;scene.background.setHex(w.bg);$('growth').value=100;$('threads').value=w.threads||'off';$('showSeeds').checked=w.showSeeds!==false;
+   for(const b of document.querySelectorAll('[data-world]'))b.setAttribute('aria-pressed',String(b.dataset.world===name));
+   apply(true);
+ }
+ function view(which){
+   orbit.target.set(0,0,0);if(which==='top')camera.position.set(.001,0,9.8);
+   else if(which==='front')camera.position.set(0,-9.8,0);
+   else camera.position.set(6,-7,4.7);
+   orbit.update();
+ }
+ function resize(){const el=$('viewport');renderer.setSize(el.clientWidth,el.clientHeight,false);camera.aspect=el.clientWidth/Math.max(1,el.clientHeight);camera.updateProjectionMatrix();}
+ new ResizeObserver(resize).observe($('viewport'));resize();view('reset');
+ if(reduced)$('morph').checked=false;
+ for(const id of ['shape','angle','count','size','seed','finish','palette','pattern','modulo']){
+   $(id).addEventListener(['angle','count','size'].includes(id)?'input':'change',()=>apply(id==='shape'));
+ }
+ for(const b of document.querySelectorAll('[data-world]'))b.addEventListener('click',()=>setWorld(b.dataset.world));
+ for(const [id,a] of [['golden',GOLDEN],['rational',135],['rightAngle',90]])$(id).addEventListener('click',()=>{$('angle').value=a.toFixed(3);apply(false);});
+ $('orbit').addEventListener('click',()=>{orbit.autoRotate=!orbit.autoRotate;$('orbit').setAttribute('aria-pressed',String(orbit.autoRotate));});
+ $('top').addEventListener('click',()=>view('top'));$('front').addEventListener('click',()=>view('front'));$('resetView').addEventListener('click',()=>view('reset'));
+ $('guides').addEventListener('change',()=>axes.visible=$('guides').checked);
+ $('growth').addEventListener('input',()=>{stopGrowth();changeReveal()});
+ $('threads').addEventListener('change',changeReveal);$('showSeeds').addEventListener('change',changeReveal);
+ $('playGrowth').addEventListener('click',()=>{if(growing){stopGrowth();return}if(Number($('growth').value)>=100){$('growth').value=0;changeReveal()}growFrom=Number($('growth').value);growStart=performance.now();growing=true;$('playGrowth').textContent='Pause';$('playGrowth').setAttribute('aria-pressed','true')});
+ function download(blob,extension){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='full-circle-03-'+recipe.shape+'.'+extension;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ $('exportJson').addEventListener('click',()=>download(new Blob([JSON.stringify({edition:3,...recipe,angleDegrees:recipe.angle},null,2)],{type:'application/json'}),'json'));
+ $('exportPng').addEventListener('click',()=>{renderer.render(scene,camera);renderer.domElement.toBlob(blob=>{if(blob)download(blob,'png');else $('status').textContent='Could not save the image.';},'image/png');});
+ $('exportGlb').addEventListener('click',async()=>{
+   const button=$('exportGlb');button.disabled=true;$('status').textContent='Preparing 3D geometry…';
+   const group=new THREE.Group();group.name='Full Circle 03 — '+recipe.shape;const parts=[],wires=[];let merged,exportMat,mergedWires,wireMat;
+   try{
+     // Bake final positions and per-vertex colours, avoiding instancing extensions.
+     const s={...recipe},data=positions(s),colors=palettes[s.palette].map(c=>new THREE.Color(c)),scale=radius(s);
+     const n=visibleCount(s);if(s.showSeeds)for(let i=0;i<n;i++){
+       obj.position.copy(data[i].p);obj.quaternion.setFromUnitVectors(up,data[i].n);obj.scale.setScalar(scale);obj.updateMatrix();
+       const g=geometry.clone();g.applyMatrix4(obj.matrix);const c=colorFor(i,s,colors),values=new Float32Array(g.attributes.position.count*3);
+       for(let j=0;j<values.length;j+=3){values[j]=c.r;values[j+1]=c.g;values[j+2]=c.b;}
+       g.setAttribute('color',new THREE.BufferAttribute(values,3));parts.push(g);
+     }
+     if(parts.length){merged=mergeGeometries(parts,false);if(!merged)throw Error('Could not merge geometry');
+     exportMat=makeMaterial(s);exportMat.vertexColors=true;const sculpt=new THREE.Mesh(merged,exportMat);sculpt.name='Mathematical seeds';group.add(sculpt);}
+     for(const p of threadPairs(s)){if(!threadMatrix(data[p.a].p,data[p.b].p,s))continue;const g=threadGeo.clone();g.applyMatrix4(threadObject.matrix);const c=threadColor(s,p.family),values=new Float32Array(g.attributes.position.count*3);for(let j=0;j<values.length;j+=3){values[j]=c.r;values[j+1]=c.g;values[j+2]=c.b}g.setAttribute('color',new THREE.BufferAttribute(values,3));wires.push(g)}
+     if(wires.length){mergedWires=mergeGeometries(wires,false);if(!mergedWires)throw Error('Could not merge threads');wireMat=threadMaterial.clone();wireMat.vertexColors=true;const woven=new THREE.Mesh(mergedWires,wireMat);woven.name='Fibonacci threads';group.add(woven)}
+     if(!group.children.length){$('status').textContent='Nothing visible to export. Reveal more growth or show seeds.';return}
+     group.userData={edition:3,...s};const result=await new GLTFExporter().parseAsync(group,{binary:true,onlyVisible:true});
+     download(new Blob([result],{type:'model/gltf-binary'}),'glb');$('status').textContent='GLB exported · visible seeds and threads on the final target surface.';
+   }catch(error){console.error(error);$('status').textContent='GLB export failed. Try reducing the seed count.';}
+   finally{parts.forEach(g=>g.dispose());wires.forEach(g=>g.dispose());if(merged)merged.dispose();if(exportMat)exportMat.dispose();if(mergedWires)mergedWires.dispose();if(wireMat)wireMat.dispose();button.disabled=false;}
+ });
+ setupTips();setWorld('porcelain');$('controls').inert=false;$('loading').hidden=true;
+ renderer.setAnimationLoop(()=>{
+   if(growing){const v=Math.min(100,Math.floor(growFrom+(performance.now()-growStart)/65));if(v!==Number($('growth').value)){$('growth').value=v;changeReveal()}if(v>=100)stopGrowth()}
+   if(transition){const t=Math.min(1,(performance.now()-started)/850),e=t*t*(3-2*t);
+     current=target.map((v,i)=>({p:from[i].p.clone().lerp(v.p,e),n:from[i].n.clone().lerp(v.n,e).normalize()}));
+     matrices(current,recipe);if(t===1)transition=false;
+   }
+   orbit.update();renderer.render(scene,camera);
+ });
+}
+</script>
+</body>
+</html>
