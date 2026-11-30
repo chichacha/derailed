@@ -82,6 +82,11 @@ body:has(.home-v2) #quarto-header .navbar{background-color:#f5f0e6!important;bor
 @media(max-width:850px){.home-v2 .v2-hero{grid-template-columns:1fr 1fr;gap:20px}.home-v2 .v2-hero h1{font-size:clamp(2.8rem,7vw,4.6rem)}.home-v2 .v2-recent-copy .v2-kicker{font-size:.58rem}}
 @media(max-width:650px){.home-v2 .v2-hero,.home-v2 .v2-portals,.home-v2 .v2-pick,.home-v2 .v2-journal-grid{grid-template-columns:1fr}.home-v2 .v2-hero{padding-top:36px}.home-v2 .v2-hero h1{font-size:clamp(3.1rem,10vw,5rem)}.home-v2 .v2-hero-art{max-width:440px}.home-v2 .v2-recent{grid-template-columns:1fr;gap:10px}.home-v2 .v2-recent-card{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);align-items:center}.home-v2 .v2-recent-art{align-self:stretch}.home-v2 .v2-recent-art svg{height:100%;object-fit:cover}.home-v2 .v2-recent-copy{padding:10px 12px}.home-v2 .v2-pick-art svg{min-height:0}.home-v2 .v2-section{margin-bottom:32px}.home-v2 .home-journal-card .feature-city strong{font-size:clamp(1.7rem,7vw,2.8rem)}}
 @media(prefers-reduced-motion:reduce){.home-v2 *{transition:none!important;scroll-behavior:auto!important}.home-v2 .v2-portal:hover,.home-v2 .v2-recent-card:hover,.home-v2 .v2-pick:hover{transform:none}}
+
+.home-v2 .home-journal-card .feature-art-elk{position:relative;isolation:isolate;background:#27443e;color:#fff7e8}
+.home-v2 .feature-elk-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 52%;z-index:-2}
+.home-v2 .feature-art-elk::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#142a24bf 0%,transparent 28%,transparent 65%,#142a24d9 100%)}
+.home-v2 .feature-art-elk .feature-art-top,.home-v2 .feature-art-elk .feature-art-bottom{opacity:1;position:relative}
 </style>
 <div class="derailed-home home-v2">
   <header class="v2-hero" aria-labelledby="home-title">
@@ -301,6 +306,24 @@ body:has(.home-v2) #quarto-header .navbar{background-color:#f5f0e6!important;bor
           </g>
         </svg>
         <div class="feature-art-bottom"><span class="art-line"></span> ONE SHOT · ENDLESS DETOURS</div>
+      </div>
+    </article>
+    <article class="home-feature home-journal-card">
+      <div class="feature-copy">
+        <p class="home-eyebrow">06 &nbsp;/&nbsp; WILDLIFE &amp; WORDPLAY &nbsp;/&nbsp; ILLUSTRATED FIELD NOTE</p>
+        <h3><a href="stories/elk-identity-crisis/index.html">The Great Elk Identity Crisis</a></h3>
+        <p class="feature-deck">A gigantic neighbour was napping in the forest. A simple question about its name turned into a detour through deer, geography, presidents and one very important backside.</p>
+        <div class="feature-footer">
+          <span class="feature-tag">WILDLIFE</span>
+          <span class="feature-tag">LANGUAGE</span>
+          <span class="feature-tag">VANCOUVER ISLAND</span>
+        </div>
+        <a class="feature-read" href="stories/elk-identity-crisis/index.html">Investigate the elk <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="feature-art feature-art-elk" role="img" aria-label="Painted illustration of a resting Roosevelt elk in a green Pacific Northwest forest.">
+        <img class="feature-elk-image" src="stories/elk-identity-crisis/elk-painting.png" alt="" loading="lazy" decoding="async">
+        <div class="feature-art-top">FIELD NOTE &nbsp;·&nbsp; FIG. 01 — THE SUSPECT</div>
+        <div class="feature-art-bottom"><span class="art-line"></span> OBSERVED RECLINING · IDENTITY PENDING</div>
       </div>
     </article></div>
   </section>
