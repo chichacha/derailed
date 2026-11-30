@@ -5,6 +5,7 @@ project:
     - stories/coffee-lab/
     - stories/kitchen-series/
     - stories/elk-identity-crisis/
+    - stories/full-circle-wreath/
     - experiments/
 
 website:
