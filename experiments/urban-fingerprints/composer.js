@@ -179,6 +179,20 @@ function exportSVG(d,st,c){let p=palettes[st.palette],title=esc(d.meta.city+' ·
  if(st.grain>0)out+='<rect width="1200" height="1200" fill="url(#paper)" opacity="'+st.grain+'"/>';
  out+='<text x="18" y="1218" font-family="sans-serif" font-size="12" fill="'+contrastInk(p.bg)+'">'+title+'</text><text x="18" y="1234" font-family="sans-serif" font-size="11" fill="'+contrastInk(p.bg)+'">'+esc(attribution(d))+'</text></svg>';return out;
 }
+// Exhibition groupings of OSM highway tags, not official municipal classifications.
+const classDefinitions=[
+ ['Major routes connecting districts and communities.','Motorway, trunk, primary, secondary and links.'],
+ ['Routes collecting local traffic into major roads.','Tertiary and tertiary links.'],
+ ['Neighbourhood streets and minor access roads.','Residential, living street, unclassified, road.'],
+ ['Access to properties, parking and facilities.','Service roads, driveways and access lanes.'],
+ ['Walking, cycling and other minor routes.','Pedestrian, footway, cycleway, path, steps, track.']
+];
+const legendDetails={
+ class:'Our five groups simplify OpenStreetMap highway tags; they are not official municipal classifications or measured traffic volumes. Tracks may carry vehicles.',
+ length:'A segment is the straight line between adjacent vertices after R clipping, not a whole street or city block. Curves and detailed mapping often use shorter segments; straight roads may use fewer vertices. Colour changes can therefore reveal mapping detail as well as street geometry.',
+ radial:'The midpoint determines each segment’s colour, so the rings describe position, not travel distance.',
+ mono:'If variable road-class width is enabled, thicker strokes represent higher road classes, not measured traffic.'
+};
 const legendSpecs={
  orientation:{title:'Orientation flower.',note:'Axial direction, weighted by visible road length.'},
  class:{title:'Anatomy of the network.',note:'Road hierarchy groups, weighted by visible road length.'},
@@ -188,7 +202,7 @@ const legendSpecs={
 };
 function pct(v,total){return (total?v/total*100:0).toFixed(1)+'%'}
 function legendSVG(d,st,c){
- let p=palettes[st.palette],spec=legendSpecs[st.rule],ink='#252b42',bg='#fffdf6',orientation=st.rule==='orientation',height=orientation?410:170+c.labels.length*41;
+ let p=palettes[st.palette],spec=legendSpecs[st.rule],ink='#252b42',bg='#fffdf6',orientation=st.rule==='orientation',height=orientation?430:st.rule==='class'?170+c.labels.length*55:st.rule==='length'?245+c.labels.length*41:170+c.labels.length*41;
  let out='<svg xmlns="http://www.w3.org/2000/svg" width="760" height="'+height+'" viewBox="0 0 760 '+height+'"><title>'+esc(spec.title+' '+d.meta.city)+'</title><rect width="760" height="'+height+'" fill="'+bg+'"/>';
  function txt(x,y,s,size=12,extra=''){return '<text x="'+x+'" y="'+y+'" font-family="sans-serif" font-size="'+size+'" fill="'+ink+'" '+extra+'>'+esc(s)+'</text>'}
  out+=txt(20,24,'THE LIVING LEGEND',11,'letter-spacing="2"')+txt(20,54,spec.title,25,'font-weight="600"')+txt(20,76,d.meta.city+' · '+st.extent+' km square · '+p.name,12);
@@ -199,15 +213,20 @@ function legendSVG(d,st,c){
    out+=txt(344,134,'Dominant axis: '+(stats.dominant<0?'—':axisLabel(st.offset+stats.dominant*180/st.bins)+' · '+pct(stats.max,1)),12);
    out+=txt(344,153,'Normalized entropy: '+(stats.entropy===null?'—':stats.entropy.toFixed(2)),12);
    c.labels.forEach((label,i)=>{let y=179+i*22;out+='<rect x="344" y="'+(y-10)+'" width="11" height="11" rx="1" fill="'+p.c[i]+'" stroke="#252b42" stroke-opacity=".2"/>'+txt(363,y,label,12)+txt(740,y,(c.totals[i]/1000).toFixed(1)+' km · '+pct(c.totals[i],c.total),12,'text-anchor="end"')});
+   out+=txt(344,370,'0 = one alignment; 1 = even shares.',11)+txt(344,385,'Compare with identical bins, rotation and filters.',11);
+ }else if(st.rule==='class'){
+   c.labels.forEach((label,i)=>{let y=104+i*55,v=c.totals[i];out+='<rect x="20" y="'+(y-10)+'" width="13" height="13" rx="1" fill="'+p.c[i]+'" stroke="#252b42" stroke-opacity=".2"/>'+txt(41,y,label,13)+txt(370,y,(v/1000).toFixed(1)+' km · '+pct(v,c.total),12,'text-anchor="end"')+'<rect x="41" y="'+(y+8)+'" width="329" height="5" fill="#e9e3d9"/><rect x="41" y="'+(y+8)+'" width="'+(c.total?329*v/c.total:0)+'" height="5" fill="'+p.c[i]+'"/>'+txt(390,y,classDefinitions[i][0],11)+txt(390,y+15,classDefinitions[i][1],10)});
+   out+=txt(20,height-47,'Visible road length: '+(c.total/1000).toFixed(1)+' km',12)+txt(20,height-31,'Simplified OSM highway groups; not official municipal classifications or traffic counts.',10);
  }else{
    c.labels.forEach((label,i)=>{let y=104+i*41,v=c.totals[i];out+='<rect x="20" y="'+(y-10)+'" width="13" height="13" rx="1" fill="'+p.c[i]+'" stroke="#252b42" stroke-opacity=".2"/>'+txt(41,y,label,13)+txt(740,y,(v/1000).toFixed(1)+' km · '+pct(v,c.total),12,'text-anchor="end"')+'<rect x="41" y="'+(y+8)+'" width="699" height="5" fill="#e9e3d9"/><rect x="41" y="'+(y+8)+'" width="'+(c.total?699*v/c.total:0)+'" height="5" fill="'+p.c[i]+'"/>'});
    out+=txt(20,height-47,'Visible road length: '+(c.total/1000).toFixed(1)+' km',12);
+   if(st.rule==='length')out+=txt(20,height-92,'A segment joins adjacent geometry vertices after R clipping; it is not an entire street.',11)+txt(20,height-76,'Curves and detailed mapping may have many short segments; straight roads may have fewer.',11);
  }
  out+=txt(20,height-15,attribution(d),11);return out+'</svg>';
 }
-function updateOrientationControls(st,c){const visible=st.rule==='orientation';for(const id of ['binsField','offsetField','roseCard'])$(id).hidden=!visible;$('legend').hidden=visible;$('legendNote').hidden=visible;$('legendTitle').textContent=legendSpecs[st.rule].title;$('legendNote').textContent=legendSpecs[st.rule].note;if(visible&&c)updateRose(st,c)}
+function updateOrientationControls(st,c){const visible=st.rule==='orientation';for(const id of ['binsField','offsetField','roseCard'])$(id).hidden=!visible;$('legend').hidden=visible;$('legendNote').hidden=visible;$('legendTitle').textContent=legendSpecs[st.rule].title;$('legendNote').textContent=legendSpecs[st.rule].note;$('legendDetail').hidden=visible;$('legendDetail').textContent=legendDetails[st.rule]||'';if(visible&&c)updateRose(st,c)}
 function update(){if(!dataset)return;let d=dataset,st=state,p=palettes[st.palette];last=composition(d,st);draw($('map').getContext('2d'),d,st,last);$('extentLabel').textContent=st.extent+' × '+st.extent+' km · grid north ↑';$('extentV').textContent=st.extent+' km';$('offsetV').textContent=st.offset+'°';$('widthV').textContent=st.width.toFixed(1)+'×';$('opacityV').textContent=Math.round(st.opacity*100)+'%';updateOrientationControls(st,last);$('km').textContent=(last.total/1000).toLocaleString(undefined,{maximumFractionDigits:1})+' km';$('n').textContent=last.count.toLocaleString();$('swatches').replaceChildren(...[p.bg,...p.c].map(c=>{let e=document.createElement('span');e.style.background=c;return e}));for(let b of document.querySelectorAll('[data-palette]'))b.setAttribute('aria-pressed',String(Number(b.dataset.palette)===st.palette));
- $('legend').replaceChildren(...last.labels.map((label,i)=>{let row=document.createElement('div');row.className='legend-row';let sw=document.createElement('i');sw.style.background=p.c[i];let text=document.createElement('div');text.textContent=label;let meter=document.createElement('div');meter.className='meter';let fill=document.createElement('span');fill.style.background=p.c[i];fill.style.width=(last.total?last.totals[i]/last.total*100:0)+'%';meter.append(fill);text.append(meter);let val=document.createElement('b');val.textContent=(last.totals[i]/1000).toFixed(1)+' km · '+pct(last.totals[i],last.total);row.append(sw,text,val);return row}));}
+ $('legend').replaceChildren(...last.labels.map((label,i)=>{let row=document.createElement('div');row.className='legend-row';let sw=document.createElement('i');sw.style.background=p.c[i];let text=document.createElement('div');text.textContent=label;let meter=document.createElement('div');meter.className='meter';let fill=document.createElement('span');fill.style.background=p.c[i];fill.style.width=(last.total?last.totals[i]/last.total*100:0)+'%';meter.append(fill);text.append(meter);let val=document.createElement('b');val.textContent=(last.totals[i]/1000).toFixed(1)+' km · '+pct(last.totals[i],last.total);row.append(sw,text,val);if(st.rule==='class'){row.classList.add('with-definition');let desc=document.createElement('div');desc.className='legend-definition';desc.textContent=classDefinitions[i][0]+' '+classDefinitions[i][1];row.append(desc)}return row}));}
 function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;update()})}
 function sync(){updateOrientationControls(state,null);for(let k of ['rule','bins','offset','width','opacity','extent'])$(k).value=state[k];$('hierarchy').checked=state.hierarchy;$('border').checked=state.border;document.querySelectorAll('[data-class]').forEach(b=>b.checked=state.classes[Number(b.dataset.class)])}
 function setData(d,warning='',preserveCrop=false){dataset=validData(d);let m=d.meta,maxExtent=m.extent_m/1000;state.extent=preserveCrop?clamp(state.extent,Math.min(1,maxExtent),maxExtent):maxExtent;$('extent').max=maxExtent;$('extent').min=Math.min(1,maxExtent);$('extent').step=.5;$('place').textContent=m.city+' / '+m.label;$('stamp').textContent=m.synthetic?'SYNTHETIC · NOT A REAL MAP':'GRID NORTH ↑';$('credit').hidden=!!m.synthetic;$('source').textContent=m.synthetic?'Procedural geometry · fictional city':('OSM retrieved · '+String(m.retrieved_at||'date unavailable').slice(0,10));$('dataInfo').textContent=m.synthetic?'Fictional geometry · '+(m.generator?m.generator.form+' · seed '+m.generator.seed+' · density '+m.generator.density:'synthetic test data')+' · '+d.segments.length.toLocaleString()+' segments.':m.id+' · EPSG:'+m.epsg+' · '+d.segments.length.toLocaleString()+' segments · '+(m.retrieved_at||'date unavailable');$('saveSynthetic').disabled=!m.synthetic;$('generatorInfo').textContent=m.synthetic?'Displaying fictional geometry. Reload the selected study area to return to real roads.':'Generate a city to explore. The selected real study area remains available.';$('notice').hidden=!warning;$('notice').textContent=warning;sync();update()}
