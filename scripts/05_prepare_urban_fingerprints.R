@@ -33,7 +33,7 @@ classify <- function(highway) {
     ix <- which(vapply(road_groups, function(g) !is.na(h) && h %in% g, logical(1)))
     if (length(ix)) ix[1] - 1L else NA_integer_
   }, integer(1))
-  match_class
+  unname(match_class)
 }
 window_for <- function(area) {
   centre <- st_sfc(st_point(c(area$lon, area$lat)), crs = 4326)
