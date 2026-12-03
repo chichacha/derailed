@@ -10,13 +10,24 @@ suppressPackageStartupMessages({
 
 # A study area is a centre + a metric window, not a municipal boundary.
 # Add future neighbourhoods here without changing the pipeline.
+# Approximate public municipal reference points (BC Geographical Names),
+# except the original Victoria Inner Harbour artistic centre.
+# All are fixed metric windows, not municipal boundaries; windows may overlap.
 study_areas <- data.frame(
-  id = "victoria-inner-harbour",
-  city = "Victoria",
-  label = "Inner Harbour",
-  lon = -123.3707, lat = 48.424666,
+  id = c("victoria-inner-harbour", "sidney", "colwood", "langford", "sooke"),
+  city = c("Victoria", "Sidney", "Colwood", "Langford", "Sooke"),
+  label = c("Inner Harbour", "Saanich Peninsula", "West Shore", "West Shore", "Harbour and Hills"),
+  lon = c(-123.3707, -(123+23/60+54/3600), -(123+29/60+36/3600),
+          -(123+30/60+16/3600), -(123+43/60+54/3600)),
+  lat = c(48.424666, 48+39/60+1/3600, 48+25/60+24/3600,
+          48+26/60+58/3600, 48+22/60+57/3600),
   epsg = 32610L, extent_km = 8,
   pbf_url = "https://download.geofabrik.de/north-america/canada/british-columbia/island-admreg-latest.osm.pbf",
+  centre_source = c("Original artistic study centre",
+                    "https://apps.gov.bc.ca/pub/bcgnws/names/27029.html",
+                    "https://apps.gov.bc.ca/pub/bcgnws/names/35878.html",
+                    "https://apps.gov.bc.ca/pub/bcgnws/names/8837.html",
+                    "https://apps.gov.bc.ca/pub/bcgnws/names/19762.html"),
   stringsAsFactors = FALSE
 )
 # Broad motor-road network plus optional non-motorized paths.
@@ -171,7 +182,7 @@ prepare_city <- function(area, refresh=FALSE, root=".",
             all(seg[,5] %in% (seq_along(classes)-1L)),
             all(seg[,6]>0), all(seg[,7]>=0 & seg[,7]<180))
   meta <- list(schema_version=1L, id=area$id, city=area$city, label=area$label,
-               centre=list(lon=area$lon, lat=area$lat), epsg=area$epsg,
+               centre=list(lon=area$lon, lat=area$lat), centre_source=area$centre_source, epsg=area$epsg,
                extent_m=area$extent_km*1000, retrieved_at=entry$retrieved_at,
                source="OpenStreetMap", acquisition_method=entry$method,
                source_url=entry$source_url, source_md5=entry$source_md5,
@@ -206,5 +217,27 @@ if ("--self-test" %in% args) {
   self_test()
 } else {
   self_test()
-  for (i in seq_len(nrow(study_areas))) prepare_city(study_areas[i,,drop=FALSE], refresh="--refresh" %in% args)
+  # Optional comma-separated IDs, e.g. URBAN_AREAS=sidney,colwood,langford,sooke.
+  requested <- trimws(strsplit(Sys.getenv("URBAN_AREAS", ""), ",", fixed=TRUE)[[1]])
+  requested <- requested[nzchar(requested)]
+  unknown <- setdiff(requested, study_areas$id)
+  if (length(unknown)) stop("Unknown study area(s): ", paste(unknown, collapse=", "))
+  selected <- if (length(requested)) study_areas[match(unique(requested), study_areas$id),,drop=FALSE] else study_areas
+  refreshed <- character()
+  source_mode <- Sys.getenv("URBAN_OSM_SOURCE", "pbf")
+  failures <- character()
+  for (i in seq_len(nrow(selected))) {
+    area <- selected[i,,drop=FALSE]
+    refresh_key <- if (source_mode=="pbf") area$pbf_url else area$id
+    refresh <- "--refresh" %in% args && !(refresh_key %in% refreshed)
+    message("\nStudy area ", i, "/", nrow(selected), ": ", area$city)
+    tryCatch({
+      prepare_city(area, refresh=refresh, source=source_mode)
+      refreshed <- unique(c(refreshed, refresh_key))
+    }, error=function(e) {
+      failures <<- c(failures, area$id)
+      message("Failed ", area$id, ": ", conditionMessage(e))
+    })
+  }
+  if (length(failures)) stop("Some study areas failed: ", paste(failures, collapse=", "))
 }

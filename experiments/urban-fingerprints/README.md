@@ -1,6 +1,6 @@
 # Urban Fingerprints / Edition 01 — Streets of Direction
 
-A reusable R → JavaScript pipeline. Victoria Inner Harbour is the first study area; no fabricated OSM geometry is shipped.
+A reusable R → JavaScript pipeline. The South Island collection includes Victoria Inner Harbour, Sidney, Colwood, Langford and Sooke; no fabricated OSM geometry is shipped.
 
 ## Run from the repository root
 
@@ -14,11 +14,19 @@ Rscript scripts/05_prepare_urban_fingerprints.R
 quarto preview
 ```
 
-Open `experiments/urban-fingerprints/index.html` in the preview server. Running the R script writes `experiments/urban-fingerprints/data/victoria-inner-harbour.json`. Quarto already copies the experiments directory to docs. The default downloads Geofabrik’s Island Administrative Region OSM PBF (about 105 MB at the time of writing) once, converts highway lines to a cached GeoPackage using sf/GDAL, then clips the existing 8 km window. No live Overpass query is needed. The app explicitly labels its synthetic fallback. Use the Data tab to load a local JSON without re-rendering. Run with `--refresh` to fetch a new extract. PBF, checksum-keyed road GeoPackage, retrieval metadata and clipped geometry are cached under ignored `data/raw/urban-fingerprints/`. If download fails, rerun or manually download from https://download.geofabrik.de/north-america/canada/british-columbia/island-admreg.html and save as `data/raw/urban-fingerprints/island-admreg-latest.osm.pbf`. Optional Overpass mode: install `osmdata`, set `Sys.setenv(URBAN_OSM_SOURCE="overpass")` before sourcing, and restore default with `Sys.unsetenv("URBAN_OSM_SOURCE")`. The acquisition date is not the extract snapshot date.
+Open `experiments/urban-fingerprints/index.html` in the preview server. Running the R script writes five separate JSONs under `experiments/urban-fingerprints/data/`. Use the Colour tab study-area selector to switch between them. To preserve an existing Victoria JSON and generate only the four new areas in R, run:
+
+```r
+Sys.setenv(URBAN_AREAS = "sidney,colwood,langford,sooke")
+source("scripts/05_prepare_urban_fingerprints.R")
+Sys.unsetenv("URBAN_AREAS")
+```
+
+All five share the same cached PBF/GeoPackage; `--refresh` only refreshes the shared extract once during a successful batch. The renderer preserves the crop and styling between successfully loaded real study areas. Missing files are reported explicitly; the last real portrait stays visible. Quarto already copies the experiments directory to docs. The default downloads Geofabrik’s Island Administrative Region OSM PBF (about 105 MB at the time of writing) once, converts highway lines to a cached GeoPackage using sf/GDAL, then clips the existing 8 km window. No live Overpass query is needed. The app explicitly labels its synthetic fallback. Use the Data tab to load a local JSON without re-rendering. Run with `--refresh` to fetch a new extract. PBF, checksum-keyed road GeoPackage, retrieval metadata and clipped geometry are cached under ignored `data/raw/urban-fingerprints/`. If download fails, rerun or manually download from https://download.geofabrik.de/north-america/canada/british-columbia/island-admreg.html and save as `data/raw/urban-fingerprints/island-admreg-latest.osm.pbf`. Optional Overpass mode: install `osmdata`, set `Sys.setenv(URBAN_OSM_SOURCE="overpass")` before sourcing, and restore default with `Sys.unsetenv("URBAN_OSM_SOURCE")`. The acquisition date is not the extract snapshot date.
 
 ## Method
 
-- Study centre: Victoria Harbour (48.424666, -123.3707), EPSG:32610; 8 km square, UTM grid north.
+- Study centres: original Victoria Inner Harbour plus approximate municipal reference points for Sidney, Colwood, Langford and Sooke from BC Geographical Names (URLs stored in the R registry and JSON metadata). EPSG:32610; 8 km squares, UTM grid north. These are deliberately overlapping geographic windows, not municipal outlines.
 - Read highway ways from the local regional GeoPackage in a padded geographic bounding box (or query Overpass in optional mode); project and clip in metres. Exclude construction and unlisted highway classes. Include paths as an optional layer.
 - One output row per adjacent vertex pair, after clipping: [x1,y1,x2,y2,class_id,length_m,orientation_deg]. Coordinates are centre-relative, y north. Class IDs 0–4: arterial, collector, local, service, path. The axial orientation is atan2(dx,dy) modulo 180; not true north.
 - Browser clips segments again to the chosen crop, weights legend by visible length, and draws Canvas and exportable SVG. Street segment lengths are not whole-street lengths. Radial colours use the clipped segment midpoint relative to the maximum centre-to-corner distance.
