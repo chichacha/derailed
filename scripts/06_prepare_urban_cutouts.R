@@ -1,4 +1,4 @@
-# Urban Cutouts — Victoria Inner Harbour
+# Urban Cutouts — South Island collection
 # Run from repository root: source("scripts/06_prepare_urban_cutouts.R")
 # Reuses the cached PBF; never downloads or refreshes it.
 suppressPackageStartupMessages({library(sf);library(jsonlite)})
@@ -6,13 +6,17 @@ cache <- file.path("data","raw","urban-fingerprints")
 pbf <- file.path(cache,"island-admreg-latest.osm.pbf")
 outcache <- file.path("data","raw","urban-cutouts")
 outdir <- file.path("experiments","urban-cutouts","data")
-id <- "victoria-inner-harbour"
-centre_lonlat <- c(-123.3707,48.424666)
+study_areas <- data.frame(
+  id=c("victoria-inner-harbour","sidney","colwood","langford","sooke"),
+  city=c("Victoria","Sidney","Colwood","Langford","Sooke"),
+  label=c("Inner Harbour","Saanich Peninsula","West Shore","West Shore","Harbour and Hills"),
+  lon=c(-123.3707,-(123+23/60+54/3600),-(123+29/60+36/3600),
+        -(123+30/60+16/3600),-(123+43/60+54/3600)),
+  lat=c(48.424666,48+39/60+1/3600,48+25/60+24/3600,
+        48+26/60+58/3600,48+22/60+57/3600),
+  stringsAsFactors=FALSE)
 epsg <- 32610L
 extent_m <- 8000
-centre <- as.numeric(st_coordinates(st_transform(st_sfc(st_point(centre_lonlat),crs=4326),epsg))[1,1:2])
-half <- extent_m/2
-window <- st_as_sfc(st_bbox(c(xmin=centre[1]-half,ymin=centre[2]-half,xmax=centre[1]+half,ymax=centre[2]+half),crs=st_crs(epsg)))
 # Polygon -> array of rings; multipolygon -> array of polygons.
 # Keep the exterior and interior rings; never replace a courtyard with a solid fill.
 encode_geometry <- function(g, centre) {
@@ -32,7 +36,12 @@ self_test <- function(){
     abs(compactness(100,40)-pi/4)<1e-8)
   message("Polygon encoding and metrics self-test passed.")
 }
-prepare_buildings <- function(){
+prepare_buildings <- function(area){
+  id <- area$id
+  centre_lonlat <- c(area$lon,area$lat)
+  centre <- as.numeric(st_coordinates(st_transform(st_sfc(st_point(centre_lonlat),crs=4326),epsg))[1,1:2])
+  half <- extent_m/2
+  window <- st_as_sfc(st_bbox(c(xmin=centre[1]-half,ymin=centre[2]-half,xmax=centre[1]+half,ymax=centre[2]+half),crs=st_crs(epsg)))
   if(!file.exists(pbf)) stop("Cached regional PBF not found: ",pbf,
     ". Run the Urban Fingerprints preparation first or restore that snapshot.")
   dir.create(outcache,recursive=TRUE,showWarnings=FALSE)
@@ -54,7 +63,7 @@ prepare_buildings <- function(){
     if(!file.exists(tmp)||!("buildings" %in% st_layers(tmp)$name)) stop("Building conversion failed; check GDAL OSM driver.")
     if(!file.rename(tmp,gpkg)) stop("Cannot move building GeoPackage into cache.")
   } else message("[1/3] Using cached building GeoPackage: ",gpkg)
-  message("[2/3] Selecting Victoria building footprints...")
+  message("[2/3] Selecting ",area$city," building footprints...")
   bb <- st_bbox(st_transform(st_buffer(window,250),4326))
   b <- st_read(gpkg,layer="buildings",wkt_filter=st_as_text(st_as_sfc(bb)),quiet=TRUE)
   if(!nrow(b)) stop("No building features in this study.")
@@ -75,7 +84,7 @@ prepare_buildings <- function(){
   if(anyDuplicated(b$feature_id)) stop("Unexpected duplicate OSM feature identifiers.")
   if(!nrow(b)) stop("No measurable footprints.")
   # Retain whole geometry locally and in rendering JSON; the renderer clips the viewport.
-  meta <- list(schema_version=1L,id=id,city="Victoria",label="Inner Harbour",
+  meta <- list(schema_version=1L,id=id,city=area$city,label=area$label,
     centre=list(lon=centre_lonlat[1],lat=centre_lonlat[2]),epsg=epsg,extent_m=extent_m,
     source="OpenStreetMap",source_url=url,source_md5=checksum,retrieved_at=retrieved_at,
     license="ODbL 1.0",attribution="© OpenStreetMap contributors",
@@ -94,4 +103,11 @@ prepare_buildings <- function(){
   message("Wrote ",destination," | ",nrow(b)," mapped building features.")
 }
 self_test()
-if(!("--self-test" %in% commandArgs(trailingOnly=TRUE))) prepare_buildings()
+if(!("--self-test" %in% commandArgs(trailingOnly=TRUE))){
+  requested <- trimws(strsplit(Sys.getenv("CUTOUT_AREAS",""),",",fixed=TRUE)[[1]])
+  requested <- requested[nzchar(requested)]
+  unknown <- setdiff(requested,study_areas$id)
+  if(length(unknown)) stop("Unknown study area(s): ",paste(unknown,collapse=", "))
+  selected <- if(length(requested)) study_areas[match(unique(requested),study_areas$id),,drop=FALSE] else study_areas
+  for(i in seq_len(nrow(selected))) prepare_buildings(selected[i,,drop=FALSE])
+}
