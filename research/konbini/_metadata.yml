@@ -1,0 +1,11 @@
+# KONBINI research series — inherited by QMD files in this directory.
+format:
+  html:
+    theme:
+      light: [cosmo, konbini.scss]
+      dark: [darkly, konbini.scss]
+    respect-user-color-scheme: true
+    toc: true
+    toc-title: "Field notes"
+    code-fold: false
+    code-copy: true
