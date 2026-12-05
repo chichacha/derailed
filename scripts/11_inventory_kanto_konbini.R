@@ -1,97 +1,184 @@
-# KONBINI / 01: inventory mapped point features. Run from repo root.
-# No downloads, no HTML, no published data.
-suppressPackageStartupMessages({
-  library(sf)
-  library(osmextract)
-  library(dplyr)
-})
+# KONBINI / 01 — Discover the convenience stores in our OSM snapshot
+# Run from the repository root. Work through the numbered sections in RStudio.
+# This script reads POINTS ONLY: one OSM node is not necessarily one real store.
+# No new OSM download, website output, or custom functions.
 
-konbini_pbf <- Sys.getenv("KONBINI_PBF", "data/raw/osm/kanto/kanto-latest.osm.pbf")
-konbini_root <- "data/raw/konbini-kanto"
-konbini_tags <- c("shop", "brand", "brand:wikidata", "operator", "name:en", "opening_hours")
+library(tidyverse)
+library(fs)
+library(sf)
+library(osmextract)
 
-# Conservative aliases. Prefer brand, then name; retain unknowns and raw evidence.
-normalize_konbini_brand <- function(brand, name, name_en) {
-  pick <- function(x) ifelse(is.na(x), "", trimws(as.character(x)))
-  b <- pick(brand); n <- pick(name); e <- pick(name_en)
-  s <- ifelse(nzchar(b), b, paste(n, e))
-  s <- tolower(s)
-  out <- ifelse(nzchar(b), b, "Unclassified")
-  rules <- c("Lawson Store 100"="ローソン[[:space:]]*(ストア)?[[:space:]]*100|lawson[[:space:]]*(store)?[[:space:]]*100",
-             "Natural Lawson"="ナチュラルローソン|natural[[:space:]]*lawson",
-             "7-Eleven"="セブン[[:space:]・-]*イレブン|7[[:space:]‐‑–-]*eleven|seven[[:space:]‐‑–-]*eleven",
-             "FamilyMart"="ファミリーマート|family[[:space:]]*mart",
-             "Lawson"="ローソン|lawson",
-             "Mini Stop"="ミニストップ|mini[[:space:]]*stop",
-             "Daily Yamazaki"="デイリーヤマザキ|daily[[:space:]]*yamazaki",
-             "Seicomart"="セイコーマート|seicomart",
-             "NewDays"="ニューデイズ|new[[:space:]]*days",
-             "Poplar"="ポプラ|poplar",
-             "Save On"="セーブオン|save[[:space:]]*on")
-  assigned <- rep(FALSE, length(s))
-  for (label in names(rules)) {
-    hit <- !assigned & grepl(rules[[label]], s, perl=TRUE)
-    out[hit] <- label; assigned[hit] <- TRUE
+# 1. Set up paths ---------------------------------------------------------
+# We share the original PBF with Urban Cutouts and Urban Fingerprints.
+konbini_pbf <- Sys.getenv(
+  "KONBINI_PBF",
+  path("data", "raw", "osm", "kanto", "kanto-latest.osm.pbf")
+)
+konbini_root <- path("data", "raw", "konbini-kanto")
+
+if (!file_exists(konbini_pbf)) {
+  stop("PBF not found: ", konbini_pbf, ". Set KONBINI_PBF to its local path.")
+}
+
+# MD5 fingerprints the input file. A different snapshot gets a different
+# output folder, preventing us from mixing observations from two dates.
+checksum <- unname(tools::md5sum(konbini_pbf))
+out <- path(konbini_root, paste0("points-v1-", checksum))
+dir_create(out)
+cache <- path(out, "inventory.rds")
+
+# 2. Read the existing inventory OR extract it once ----------------------
+# If you already ran the old script successfully, this reuses its RDS.
+# The objects below section 6 are available regardless of which path runs.
+if (file_exists(cache)) {
+  message("Reusing ", cache)
+  konbini_inventory <- readRDS(cache)
+} else {
+
+  # OSM stores attributes as key/value tags. Ask osmextract to expose the
+  # tags we need as named columns, then use SQL to select convenience nodes.
+  # The first translation can take time and create a large local GeoPackage.
+  konbini_tags <- c(
+    "shop", "brand", "brand:wikidata", "operator",
+    "name:en", "opening_hours"
+  )
+
+  konbini_points <- oe_read(
+    konbini_pbf,
+    layer = "points",
+    extra_tags = konbini_tags,
+    query = "SELECT * FROM points WHERE shop = 'convenience'",
+    quiet = FALSE
+  )
+
+  if (nrow(konbini_points) == 0) {
+    stop("No convenience points found. Inspect the OSM/GDAL schema.")
   }
-  out
-}
 
-inventory_konbini <- function(pbf=konbini_pbf, root=konbini_root) {
-  if (!file.exists(pbf)) stop("Existing Kanto PBF not found: ", pbf,
-                              ". Set KONBINI_PBF to its local path.")
-  checksum <- unname(tools::md5sum(pbf))
-  out <- file.path(root, paste0("points-v1-", checksum))
-  dir.create(out, recursive=TRUE, showWarnings=FALSE)
-  cache <- file.path(out, "inventory.rds")
-  if (file.exists(cache)) {
-    message("Reusing ", cache)
-    return(readRDS(cache))
+  # Some tags may not exist in the extract at all. Keep these as NA, rather
+  # than accidentally suggesting that a missing attribute is a real value.
+  required <- c(
+    "osm_id", "name", "brand", "name:en", "brand:wikidata",
+    "operator", "shop", "opening_hours"
+  )
+  for (tag in setdiff(required, names(konbini_points))) {
+    konbini_points[[tag]] <- NA_character_
   }
-  # osmextract may build a points GeoPackage beside the PBF. It reuses a
-  # compatible translation when all requested fields are already present.
-  message("Reading convenience nodes from existing PBF; first translation may be large.")
-  x <- osmextract::oe_read(pbf, layer="points", extra_tags=konbini_tags,
-    query="SELECT * FROM points WHERE shop = 'convenience'", quiet=FALSE)
-  if (!nrow(x)) stop("No convenience points returned; inspect the source and GDAL schema.")
-  required <- c("osm_id","name","brand","name:en","brand:wikidata","operator","shop","opening_hours")
-  for (nm in setdiff(required,names(x))) x[[nm]] <- NA_character_
-  x <- x[!st_is_empty(x),]
-  x$osm_node_id <- as.character(x$osm_id)
-  if (anyNA(x$osm_node_id) || anyDuplicated(x$osm_node_id))
-    stop("Unexpected missing/duplicate OSM node IDs; inspect extraction.")
-  x$brand_group <- normalize_konbini_brand(x$brand,x$name,x[["name:en"]])
-  x$brand_evidence <- ifelse(!is.na(x$brand) & nzchar(trimws(x$brand)), "brand",
-    ifelse(x$brand_group=="Unclassified","unclassified","name heuristic"))
-  x <- st_transform(x,4326)
-  xy <- st_coordinates(x)
-  x$lon <- xy[,1]; x$lat <- xy[,2]
-  tab <- st_drop_geometry(x)
-  summary <- count(tab, brand_group, sort=TRUE, name="mapped_nodes")
-  raw <- count(tab, brand, name="mapped_nodes", sort=TRUE)
-  missing <- data.frame(tag=required,
-    missing_nodes=vapply(required,function(nm) sum(is.na(tab[[nm]]) |
-      !nzchar(trimws(as.character(tab[[nm]])))),integer(1)))
-  write.csv(summary,file.path(out,"brand-counts-all-extract.csv"),row.names=FALSE)
-  write.csv(raw,file.path(out,"raw-brand-counts.csv"),row.names=FALSE,na="")
-  write.csv(missing,file.path(out,"tag-missingness.csv"),row.names=FALSE)
-  write.csv(tab[,c("osm_node_id","name","brand","name:en","brand:wikidata",
-    "operator","opening_hours","brand_group","brand_evidence","lon","lat")],
-    file.path(out,"point-inventory.csv"),row.names=FALSE,na="")
-  result <- list(points=x,brand_counts=summary,raw_brand_counts=raw,missing=missing,
-    directory=out,source_md5=checksum,source_path=normalizePath(pbf),
-    grain="One mapped OSM node with shop=convenience; not a verified store census",
-    attribution="© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright")
-  saveRDS(result,cache)
-  print(tibble::as_tibble(summary), n=Inf); print(missing)
-  message("Inventory (entire extract, before mainland mask): ",nrow(x)," nodes. ",out)
-  result
+
+  konbini_points <- konbini_points |>
+    filter(!st_is_empty(geometry)) |>
+    mutate(osm_node_id = as.character(osm_id))
+
+  stopifnot(
+    nrow(konbini_points) > 0,
+    !anyNA(konbini_points$osm_node_id),
+    !anyDuplicated(konbini_points$osm_node_id)
+  )
+
+  # 3. Define that: how do we identify a brand? ----------------------------
+  # Prefer the explicit brand tag; if blank, inspect Japanese/English names.
+  # Rules are provisional and order matters: recognize Lawson sub-brands
+  # BEFORE generic Lawson. Do not overwrite the original source attributes.
+  konbini_points <- konbini_points |>
+    mutate(
+      brand_text = str_trim(coalesce(as.character(brand), "")),
+      name_text = str_c(
+        str_trim(coalesce(as.character(name), "")),
+        str_trim(coalesce(as.character(.data[["name:en"]]), "")),
+        sep = " "
+      ),
+      brand_search = str_to_lower(
+        if_else(brand_text != "", brand_text, name_text)
+      ),
+      brand_group = case_when(
+        str_detect(brand_search, "ローソン[[:space:]]*(ストア)?[[:space:]]*100|lawson[[:space:]]*(store)?[[:space:]]*100") ~ "Lawson Store 100",
+        str_detect(brand_search, "ナチュラルローソン|natural[[:space:]]*lawson") ~ "Natural Lawson",
+        str_detect(brand_search, "セブン[[:space:]・-]*イレブン|7[[:space:]‐‑–-]*eleven|seven[[:space:]‐‑–-]*eleven") ~ "7-Eleven",
+        str_detect(brand_search, "ファミリーマート|family[[:space:]]*mart") ~ "FamilyMart",
+        str_detect(brand_search, "ローソン|lawson") ~ "Lawson",
+        str_detect(brand_search, "ミニストップ|mini[[:space:]]*stop") ~ "Mini Stop",
+        str_detect(brand_search, "デイリーヤマザキ|daily[[:space:]]*yamazaki") ~ "Daily Yamazaki",
+        str_detect(brand_search, "セイコーマート|seicomart") ~ "Seicomart",
+        str_detect(brand_search, "ニューデイズ|new[[:space:]]*days") ~ "NewDays",
+        str_detect(brand_search, "ポプラ|poplar") ~ "Poplar",
+        str_detect(brand_search, "セーブオン|save[[:space:]]*on") ~ "Save On",
+        brand_text != "" ~ brand_text,
+        TRUE ~ "Unclassified"
+      ),
+      brand_evidence = case_when(
+        brand_text != "" ~ "brand",
+        brand_group != "Unclassified" ~ "name heuristic",
+        TRUE ~ "unclassified"
+      )
+    ) |>
+    select(-brand_text, -name_text, -brand_search)
+
+  # EPSG:4326 = longitude/latitude in degrees. Handy for maps and OSM links.
+  # Later scripts use a projected CRS for distances in metres.
+  konbini_points <- st_transform(konbini_points, 4326)
+  xy <- st_coordinates(konbini_points)
+  konbini_points <- konbini_points |>
+    mutate(lon = xy[, 1], lat = xy[, 2])
+
+  # 4. Explore the attributes ---------------------------------------------
+  # sf = a data frame with a geometry column. Drop geometry only when doing
+  # ordinary tabular analysis. as_tibble enables print(n = Inf).
+  konbini_table <- konbini_points |>
+    st_drop_geometry() |>
+    as_tibble()
+
+  brand_counts <- konbini_table |>
+    count(brand_group, sort = TRUE, name = "mapped_nodes")
+
+  raw_brand_counts <- konbini_table |>
+    count(brand, sort = TRUE, name = "mapped_nodes")
+
+  tag_missingness <- konbini_table |>
+    summarise(across(
+      all_of(required),
+      ~ sum(is.na(.x) | str_trim(as.character(.x)) == "")
+    )) |>
+    pivot_longer(everything(), names_to = "tag", values_to = "missing_nodes")
+
+  # 5. Cache intermediate data locally -----------------------------------
+  # RDS preserves the sf geometry, CRS and metadata. CSV is convenient for
+  # inspection. data/raw/ is gitignored; nothing here goes to the website.
+  write_csv(brand_counts, path(out, "brand-counts-all-extract.csv"))
+  write_csv(raw_brand_counts, path(out, "raw-brand-counts.csv"), na = "")
+  write_csv(tag_missingness, path(out, "tag-missingness.csv"))
+  konbini_table |>
+    select(osm_node_id, name, brand, all_of(c("name:en", "brand:wikidata")),
+           operator, opening_hours, brand_group, brand_evidence, lon, lat) |>
+    write_csv(path(out, "point-inventory.csv"), na = "")
+
+  konbini_inventory <- list(
+    points = konbini_points,
+    brand_counts = brand_counts,
+    raw_brand_counts = raw_brand_counts,
+    missing = tag_missingness,
+    directory = out,
+    source_md5 = checksum,
+    source_path = as.character(path_real(konbini_pbf)),
+    grain = "One mapped OSM node with shop=convenience; not a verified store census",
+    attribution = "© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright"
+  )
+  saveRDS(konbini_inventory, cache)
 }
 
-konbini_self_test <- function() {
-  stopifnot(identical(normalize_konbini_brand(
-    c("LAWSON STORE 100",NA,"FamilyMart",NA,"Independent"),
-    c(NA,"セブンイレブン東京店",NA,"ナチュラルローソン",NA),rep(NA_character_,5)),
-    c("Lawson Store 100","7-Eleven","FamilyMart","Natural Lawson","Independent")))
-}
-konbini_self_test()
-if (!("--self-test" %in% commandArgs(trailingOnly=TRUE))) konbini_inventory <- inventory_konbini()
+# 6. Explore in RStudio --------------------------------------------------
+# These objects also exist when the inventory was loaded from cache.
+konbini_points <- konbini_inventory$points
+konbini_table <- konbini_points |> st_drop_geometry() |> as_tibble()
+brand_counts <- as_tibble(konbini_inventory$brand_counts)
+raw_brand_counts <- as_tibble(konbini_inventory$raw_brand_counts)
+tag_missingness <- as_tibble(konbini_inventory$missing)
+
+print(brand_counts, n = Inf)
+print(tag_missingness, n = Inf)
+message("Mapped convenience nodes (before mainland mask): ", nrow(konbini_points))
+
+# Try these in the console:
+# View(konbini_table)
+# View(raw_brand_counts)
+# konbini_table |> count(brand_evidence)
+# ggplot(konbini_points) + geom_sf(aes(colour = brand_group), size = 0.2)
