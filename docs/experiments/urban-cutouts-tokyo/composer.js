@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),W=1600;
-const areas={shibuya:'Shibuya',shinjuku:'Shinjuku',ginza:'Ginza','tokyo-station':'Tokyo Station'},AREA_M=4000,MAX_KM=AREA_M/1000;
+const areas={shibuya:'Shibuya',ginza:'Ginza',hiroo:'Hiroo',kamata:'Kamata',yokohama:'Yokohama',machida:'Machida',fujisawa:'Fujisawa',sangenjaya:'Sangenjaya',tsujido:'Tsujido',kamiooka:'Kamiooka',unoki:'Unoki',niijima:'Niijima'},AREA_M=4000,MAX_KM=AREA_M/1000;
+const japanese={shibuya:'渋谷',ginza:'銀座',hiroo:'広尾',kamata:'蒲田',yokohama:'横浜',machida:'町田',fujisawa:'藤沢',sangenjaya:'三軒茶屋',tsujido:'辻堂',kamiooka:'上大岡',unoki:'鵜の木',niijima:'新島'};
 const palettes=[
  {name:'Tokyo Pop',bg:'#18234b',c:['#f9c32a','#f25586','#72dec6','#a5b8ff','#fd854f','#d8ef82','#efe0c8','#bd90e7']},
  {name:'Porcelain',bg:'#eae7df',c:['#12385d','#245983','#42789c','#6296ae','#477e89','#789aa5','#9ab7c3','#233f74']},
@@ -87,8 +88,8 @@ function update(){let st=state,p=palettes[st.palette],spec=specs[st.rule];
  if(data){let comp=draw($('art').getContext('2d'),data,st);drawOverview(data,st);$('frameStats').textContent=comp.features.length.toLocaleString()+' candidate footprints in crop (bounding-box overlap; includes edge features)';$('source').textContent=data.features.length.toLocaleString()+' mapped features in loaded 4 km study · '+(data.meta.retrieved_at?'retrieved '+String(data.meta.retrieved_at).slice(0,10):'retrieval date unavailable')}
 }
 function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;update()})}
-function setData(d){let next=validate(d),changed=!data||data.meta.id!==next.meta.id;data=next;if(changed){state.cx=state.cy=0;}clampCentre(state);$('studyArea').value=data.meta.id;$('place').textContent=data.meta.city+' / '+data.meta.label;$('notice').hidden=true;$('credit').hidden=false;$('svg').disabled=$('png').disabled=false;update()}
-function error(e){$('notice').hidden=false;$('notice').textContent='Selected geometry not loaded: '+e.message+'. Run source("scripts/07_prepare_tokyo_cutouts.R") from the repository root, then reload.'+(data?' Still displaying the previous dataset.':'')}
+function setData(d){let next=validate(d),changed=!data||data.meta.id!==next.meta.id;data=next;if(changed){state.cx=state.cy=0;}clampCentre(state);$('studyArea').value=data.meta.id;$('place').textContent=data.meta.label+' · '+japanese[data.meta.id];$('notice').hidden=true;$('credit').hidden=false;$('svg').disabled=$('png').disabled=false;update()}
+function error(e){$('notice').hidden=false;$('notice').textContent='Selected geometry not loaded: '+e.message+'. Generate the selected area with script 07 from the repository root, then reload.'+(data?' Still displaying '+data.meta.label+'.':'')}
 async function load(){let t=++token,id=$('studyArea').value;$('notice').hidden=false;$('notice').textContent='Loading '+areas[id]+' footprints…';try{let r=await fetch('data/'+encodeURIComponent(id)+'.json');if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json();if(d.meta?.id!==id)throw Error('Unexpected study area');if(t===token)setData(d)}catch(e){if(t===token)error(e)}}
 function sync(){for(let k of ['rule','extent','opacity','minArea','seed'])$(k).value=state[k];for(let k of ['outline','lift'])$(k).checked=state[k]}
 function download(blob,name){let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
