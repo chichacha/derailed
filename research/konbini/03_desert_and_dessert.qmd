@@ -1,0 +1,402 @@
+---
+title: "KONBINI — コンビニ砂漠とデザート"
+subtitle: "Desert & Dessert · Research notebook 03"
+format:
+  html:
+    fig-width: 9
+    fig-height: 6
+knitr:
+  opts_chunk:
+    dev: ragg_png
+---
+
+## Research question
+
+Where in Tokyo is mapped convenience scarce, and where is it unusually abundant? Rather than comparing administrative totals, sample locations across the 23 wards and describe their surroundings.
+
+**Desert** is distance to the nearest mapped convenience node. **Dessert** is the number of mapped convenience nodes within a specified radius. These are playful geometric definitions, not verified measures of access, demand, walkability or human experience.
+
+## 00 — The pantry
+
+Reuse the source snapshots, geographic definitions and visual language of notebook 01. The shared sequential preparation script is [research-pantry.R](research-pantry.R). No previous notebook needs to be rendered first.
+
+```{r}
+#| label: setup
+library(tidyverse)
+library(sf)
+library(fs)
+library(here)
+here::i_am("research/konbini/03_desert_and_dessert.qmd")
+source(here("research", "konbini", "research-pantry.R"), local = TRUE)
+```
+
+```{r}
+#| label: input-provenance
+research_inputs |>
+  mutate(file = fs::path_rel(file, start = here())) |>
+  knitr::kable(col.names = c("Asset", "Local file", "MD5"))
+```
+
+::: {.observation}
+**Study area is not search area.** Sample locations are restricted to Tokyo's special wards. Candidate stores come from the entire projected Kanto inventory, not just the 23-ward subset. This avoids artificially cutting off nearby stores at the ward-region boundary. The original Kanto extract still limits the available observations.
+:::
+
+## 01 — Establish the sampling geography
+
+The sampling lattice is regular in projected metres, not longitude/latitude degrees. Start at 500 m spacing: this is a computational approximation, not an exhaustive search of all possible positions.
+
+```{r}
+#| label: sampling-settings
+grid_m <- 500
+radius_m <- 1000
+comparison_radius_m <- 500
+
+stopifnot(
+  grid_m > 0,
+  radius_m > comparison_radius_m,
+  comparison_radius_m > 0,
+  st_crs(konbini_projected) == st_crs(tokyo_23),
+  !st_is_longlat(konbini_projected)
+)
+
+study_mask <- st_union(st_geometry(tokyo_23))
+grid_centres <- st_make_grid(study_mask, cellsize = grid_m, what = "centers")
+
+# Retain sample centres strictly inside the study polygon.
+grid_centres <- grid_centres[lengths(st_within(grid_centres, study_mask)) > 0]
+stopifnot(length(grid_centres) > 0)
+
+convenience_grid <- st_sf(
+  grid_id = seq_along(grid_centres),
+  geometry = grid_centres
+)
+
+tibble(
+  grid_spacing_m = grid_m,
+  sampling_locations = nrow(convenience_grid),
+  small_radius_m = comparison_radius_m,
+  large_radius_m = radius_m,
+  candidate_nodes = nrow(konbini_projected)
+) |>
+  knitr::kable(format.args = list(big.mark = ","))
+```
+
+```{r}
+#| label: plot-sampling-lattice
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#f1eee7", colour = "#b9b7af",
+          linewidth = 0.25) +
+  geom_sf(data = convenience_grid, colour = "#597e91",
+          size = 0.40, alpha = 0.8) +
+  konbini_map_theme +
+  labs(title = "A lattice over Tokyo",
+       subtitle = paste("Sample centres every", grid_m, "metres"),
+       caption = konbini_attribution)
+```
+
+Grid centres are not necessarily accessible places. Some may fall in parks, industrial land, airport grounds or other non-residential areas. Polygon membership does not establish that a location can be reached on foot.
+
+## 02 — Desert: the distance to convenience
+
+For each sampling location, identify its closest mapped store node and calculate the paired straight-line distance. The nearest-feature index is a row index, not a distance.
+
+```{r}
+#| label: nearest-convenience
+nearest_store <- st_nearest_feature(convenience_grid, konbini_projected)
+
+convenience_grid <- convenience_grid |>
+  mutate(
+    nearest_node = konbini_projected$osm_node_id[nearest_store],
+    nearest_brand = konbini_projected$brand_group[nearest_store],
+    nearest_m = as.numeric(st_distance(
+      convenience_grid,
+      konbini_projected[nearest_store, ],
+      by_element = TRUE
+    ))
+  )
+
+stopifnot(
+  !anyNA(convenience_grid$nearest_m),
+  all(is.finite(convenience_grid$nearest_m)),
+  all(convenience_grid$nearest_m >= 0)
+)
+```
+
+```{r}
+#| label: plot-desert
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#f1eee7", colour = "#b9b7af",
+          linewidth = 0.22) +
+  geom_sf(data = convenience_grid, aes(colour = nearest_m),
+          size = 1.2) +
+  scale_colour_gradientn(colours = c("#c2d3d6", "#d4c2a4", "#a8541c"),
+                         name = "Nearest node\n(metres)") +
+  konbini_map_theme +
+  theme(legend.position = "right") +
+  labs(title = "The convenience desert",
+       subtitle = "Straight-line distance to the nearest mapped node",
+       caption = konbini_attribution)
+```
+
+## 03 — Dessert: abundance within a radius
+
+Use two radii, 500 m and 1 km by default. These are circles in planar space, not walking routes or travel-time isochrones.
+
+A spatial index on buffered locations identifies candidates efficiently. The buffer is very slightly oversized to avoid losing candidates through polygon approximation. Then exact squared Euclidean distance removes points beyond each intended radius. Nearby unclassified nodes contribute to abundance but not to the distinct classified-concept count.
+
+```{r}
+#| label: count-neighbourhoods
+store_xy <- st_coordinates(konbini_projected)
+grid_xy <- st_coordinates(convenience_grid)
+
+# Normalize only the working classification vector, not the inventory.
+store_brands <- coalesce(
+  na_if(str_trim(konbini_projected$brand_group), ""),
+  "Unclassified"
+)
+
+convenience_grid$nodes_small <- 0L
+convenience_grid$nodes_large <- 0L
+convenience_grid$concepts_large <- 0L
+
+# Batch the candidate search to keep memory use manageable.
+for (start in seq(1L, nrow(convenience_grid), by = 1000L)) {
+  ids <- seq.int(start, min(start + 999L, nrow(convenience_grid)))
+
+  search_circles <- st_buffer(
+    st_geometry(convenience_grid[ids, ]),
+    dist = radius_m * 1.001,
+    nQuadSegs = 30
+  )
+  candidates <- st_intersects(search_circles, konbini_projected)
+
+  squared_distances <- map2(candidates, ids, ~ {
+    dx <- store_xy[.x, 1] - grid_xy[.y, 1]
+    dy <- store_xy[.x, 2] - grid_xy[.y, 2]
+    dx^2 + dy^2
+  })
+
+  nearby_small <- map2(candidates, squared_distances,
+                      ~ .x[.y <= comparison_radius_m^2])
+  nearby_large <- map2(candidates, squared_distances,
+                      ~ .x[.y <= radius_m^2])
+
+  convenience_grid$nodes_small[ids] <- lengths(nearby_small)
+  convenience_grid$nodes_large[ids] <- lengths(nearby_large)
+  convenience_grid$concepts_large[ids] <- map_int(nearby_large, ~ {
+    brands <- store_brands[.x]
+    n_distinct(brands[brands != "Unclassified"])
+  })
+}
+
+stopifnot(
+  all(convenience_grid$nodes_small <= convenience_grid$nodes_large),
+  all(convenience_grid$concepts_large <= convenience_grid$nodes_large),
+  all((convenience_grid$nearest_m <= radius_m + 1e-6) |
+        convenience_grid$nodes_large == 0L),
+  all((convenience_grid$nearest_m >= radius_m - 1e-6) |
+        convenience_grid$nodes_large > 0L)
+)
+```
+
+```{r}
+#| label: plot-dessert
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#f1eee7", colour = "#b9b7af",
+          linewidth = 0.22) +
+  geom_sf(data = convenience_grid, aes(colour = nodes_large), size = 1.2) +
+  scale_colour_gradientn(colours = c("#d8ded4", "#83a998", "#216459"),
+                         name = "Mapped\nnodes") +
+  konbini_map_theme +
+  theme(legend.position = "right") +
+  labs(title = "The convenience dessert",
+       subtitle = paste("Mapped nodes within", radius_m, "metres"),
+       caption = konbini_attribution)
+```
+
+```{r}
+#| label: plot-choice
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#f1eee7", colour = "#b9b7af",
+          linewidth = 0.22) +
+  geom_sf(data = convenience_grid, aes(colour = concepts_large), size = 1.2) +
+  scale_colour_gradient(low = "#e4dfd4", high = "#284b63",
+                        name = "Distinct\nconcepts") +
+  konbini_map_theme +
+  theme(legend.position = "right") +
+  labs(title = "The abundance of choice",
+       subtitle = paste("Distinct classified store concepts within", radius_m, "metres"),
+       caption = konbini_attribution)
+```
+
+## 04 — The scale of convenience
+
+How does a neighbourhood change when its radius doubles? Doubling a circle's radius quadruples its area, but the number of stores need not quadruple. Urban structure is not spatially uniform.
+
+```{r}
+#| label: sensitivity-summary
+grid_metrics <- convenience_grid |>
+  st_drop_geometry() |>
+  as_tibble()
+
+radius_summary <- grid_metrics |>
+  summarise(
+    median_small = median(nodes_small),
+    median_large = median(nodes_large),
+    max_small = max(nodes_small),
+    max_large = max(nodes_large),
+    zero_small = sum(nodes_small == 0L),
+    zero_large = sum(nodes_large == 0L)
+  )
+
+tibble(
+  radius_m = c(comparison_radius_m, radius_m),
+  median_nodes = c(radius_summary$median_small, radius_summary$median_large),
+  max_nodes = c(radius_summary$max_small, radius_summary$max_large),
+  zero_node_samples = c(radius_summary$zero_small, radius_summary$zero_large)
+) |>
+  knitr::kable(
+    col.names = c("Radius (m)", "Median nodes", "Maximum nodes", "Empty sample circles"),
+    format.args = list(big.mark = ",")
+  )
+```
+
+```{r}
+#| label: radius-comparison
+ggplot(grid_metrics, aes(x = nodes_small, y = nodes_large)) +
+  geom_abline(slope = (radius_m / comparison_radius_m)^2,
+              intercept = 0, colour = "#b77f70", linetype = "dashed") +
+  geom_point(colour = "#507c83", alpha = 0.35, size = 1.4) +
+  konbini_chart_theme +
+  labs(title = "When convenience expands",
+       subtitle = "Dashed reference: proportional growth with circle area",
+       x = paste("Nodes within", comparison_radius_m, "m"),
+       y = paste("Nodes within", radius_m, "m"))
+```
+
+The reference line is a uniform-density benchmark, not a fitted model. The medians and maxima summarize sampled locations, not residents.
+
+## 05 — Scout the extremes
+
+Return the top ten sample centres by nearest-node distance and by abundance. Multiple neighbouring samples can represent the same local cluster; this is not a list of ten independent destinations.
+
+```{r}
+#| label: locate-samples
+sample_lonlat <- st_coordinates(st_transform(convenience_grid, 4326))
+
+# Ward assignment describes the sample centre, not its surrounding circle.
+sample_ward_matches <- st_within(convenience_grid, tokyo_23)
+stopifnot(all(lengths(sample_ward_matches) <= 1L))
+
+grid_metrics <- grid_metrics |>
+  mutate(
+    lon = sample_lonlat[, 1],
+    lat = sample_lonlat[, 2],
+    ward_name = map_chr(sample_ward_matches, ~ {
+      if (length(.x) == 1L) tokyo_23$ward_name[.x] else "Ward boundary"
+    }),
+    osm_url = sprintf(
+      "https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=16/%.6f/%.6f",
+      lat, lon, lat, lon
+    )
+  )
+
+desert_shortlist <- grid_metrics |>
+  arrange(desc(nearest_m), grid_id) |>
+  slice_head(n = 10)
+
+dessert_shortlist <- grid_metrics |>
+  arrange(desc(nodes_large), desc(concepts_large), grid_id) |>
+  slice_head(n = 10)
+```
+
+```{=html}
+<style>
+.konbini-gt { --konbini-ink:#263e3c; --konbini-muted:#586961; --konbini-panel:#efebe1; --konbini-rule:#d8d1c3; color-scheme:light; color:#263e3c; background:#fff; border:1px solid #d8d1c3; border-radius:.3rem; padding:.65rem; overflow-x:auto; }
+</style>
+```
+
+::: {.konbini-gt}
+```{r}
+#| label: table-desert
+desert_shortlist |>
+  select(grid_id, ward_name, nearest_m, nearest_brand, lon, lat) |>
+  gt::gt() |>
+  gt::tab_header(title = "Desert candidates",
+                 subtitle = "Farthest sampled locations from a mapped store node") |>
+  gt::cols_label(grid_id = "Sample", ward_name = "Ward", nearest_m = "Distance (m)",
+                 nearest_brand = "Nearest concept", lon = "Longitude", lat = "Latitude") |>
+  gt::fmt_number(columns = nearest_m, decimals = 0) |>
+  gt::fmt_number(columns = c(lon, lat), decimals = 5, use_seps = FALSE) |>
+  gt::tab_options(table.font.names = table_font, table.background.color = table_paper,
+                  table.font.color = table_ink, column_labels.background.color = table_header,
+                  table.font.size = gt::px(13), heading.align = "left")
+```
+:::
+
+::: {.konbini-gt}
+```{r}
+#| label: table-dessert
+dessert_shortlist |>
+  select(grid_id, ward_name, nodes_small, nodes_large, concepts_large, lon, lat) |>
+  gt::gt() |>
+  gt::tab_header(title = "Dessert candidates",
+                 subtitle = paste("Most mapped nodes within", radius_m, "metres")) |>
+  gt::cols_label(grid_id = "Sample", ward_name = "Ward",
+                 nodes_small = paste(comparison_radius_m, "m nodes"),
+                 nodes_large = paste(radius_m, "m nodes"),
+                 concepts_large = "Concepts", lon = "Longitude", lat = "Latitude") |>
+  gt::fmt_integer(columns = c(nodes_small, nodes_large, concepts_large)) |>
+  gt::fmt_number(columns = c(lon, lat), decimals = 5, use_seps = FALSE) |>
+  gt::tab_options(table.font.names = table_font, table.background.color = table_paper,
+                  table.font.color = table_ink, column_labels.background.color = table_header,
+                  table.font.size = gt::px(13), heading.align = "left")
+```
+:::
+
+```{r}
+#| label: map-extremes
+extreme_samples <- bind_rows(
+  convenience_grid |>
+    filter(grid_id %in% desert_shortlist$grid_id) |>
+    mutate(extreme = "Desert"),
+  convenience_grid |>
+    filter(grid_id %in% dessert_shortlist$grid_id) |>
+    mutate(extreme = "Dessert")
+)
+
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#f1eee7", colour = "#b9b7af",
+          linewidth = 0.25) +
+  geom_sf(data = extreme_samples, aes(colour = extreme),
+          size = 2.5, alpha = 0.8) +
+  scale_colour_manual(values = c("Desert" = "#b48e60", "Dessert" = "#28734b")) +
+  konbini_map_theme +
+  theme(legend.position = "bottom") +
+  labs(title = "Desert & Dessert",
+       subtitle = "The extremes of our sampling lattice",
+       caption = konbini_attribution, colour = NULL)
+```
+
+The full shortlists retain the OSM URL for investigation. In Positron, inspect `desert_shortlist` and `dessert_shortlist` with `View()`.
+
+## 06 — Discovery log
+
+::: {.open-question}
+**Next investigations.** Are the desert candidates genuinely inconvenient places or simply large non-residential areas? Are the dessert candidates close to railway stations or other centres of activity? Would a finer lattice change the shortlist? A 250 m grid is a possible sensitivity test; it has approximately four times as many locations as a 500 m grid.
+:::
+
+Voronoi territories are intentionally deferred to notebook 04. Do not infer actual service areas from these geometric quantities.
+
+## Sources and reproducibility
+
+- [OpenStreetMap contributors · ODbL 1.0](https://www.openstreetmap.org/copyright); cached Geofabrik Kanto extract, script 11.
+- [MLIT N03 · 2026-01-01 · CC BY 4.0](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2026.html); script 12b.
+- [Notebook 01](01_tokyo_23_wards.html) and [data lineage](data-lineage.html) describe the preparation. The notebook 01 link assumes it has been rendered alongside this document.
+- Methods adapted from script 13, with the Tokyo study mask, full Kanto candidate inventory and two radii. No network queries or derived dataset exports occur during rendering.
+
+```{r}
+#| label: session-info
+sessionInfo()
+sf::sf_extSoftVersion()
+```
