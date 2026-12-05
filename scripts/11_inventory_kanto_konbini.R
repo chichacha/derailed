@@ -82,7 +82,7 @@ inventory_konbini <- function(pbf=konbini_pbf, root=konbini_root) {
     grain="One mapped OSM node with shop=convenience; not a verified store census",
     attribution="© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright")
   saveRDS(result,cache)
-  print(summary,n=Inf); print(missing)
+  print(tibble::as_tibble(summary), n=Inf); print(missing)
   message("Inventory (entire extract, before mainland mask): ",nrow(x)," nodes. ",out)
   result
 }
