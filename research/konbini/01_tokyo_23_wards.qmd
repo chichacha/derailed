@@ -6,6 +6,9 @@ format:
     toc: true
     fig-width: 9
     fig-height: 6
+knitr:
+  opts_chunk:
+    dev: ragg_png
 ---
 
 ## Research question
@@ -28,6 +31,117 @@ library(here)
 # Find the repository from either the notebook directory or its root.
 here::i_am("research/konbini/01_tokyo_23_wards.qmd")
 ```
+
+### Typography — Japanese field atlas
+
+The HTML document and the R graphics device have separate font systems. The SCSS controls the document; the setup below controls ggplot figures, including Japanese ward names.
+
+For Positron and Quarto, use systemfonts + ragg. Recent Positron versions use ragg for the plot pane when installed; the YAML above selects ragg for the rendered notebook. Do not enable showtext at the same time. See the [systemfonts guide](https://systemfonts.r-lib.org/articles/systemfonts.html).
+
+Run the following chunk manually once on a new machine. It is intentionally excluded from automatic rendering: installing packages and downloading typefaces are setup activities, not research.
+
+```{r}
+#| label: install-typography
+#| eval: false
+
+install.packages(c("systemfonts", "ragg"))
+
+# Download persistent local fonts (normally to ~/fonts).
+systemfonts::get_from_google_fonts("Noto Sans JP")
+systemfonts::get_from_google_fonts("Noto Serif JP")
+
+# Optional typefaces to experiment with later:
+# systemfonts::get_from_google_fonts("Shippori Mincho")
+# systemfonts::get_from_google_fonts("Zen Kaku Gothic New")
+# systemfonts::get_from_google_fonts("DotGothic16")
+```
+
+```{r}
+#| label: setup-typography
+
+# Change these two names to try different pairings.
+plot_body_font <- "Noto Sans JP"
+plot_title_font <- "Noto Serif JP"
+
+# A local macOS alternative, if installed:
+# plot_body_font <- "Osaka"
+# plot_title_font <- "Osaka"
+
+if (!requireNamespace("systemfonts", quietly = TRUE) ||
+    !requireNamespace("ragg", quietly = TRUE)) {
+  stop("Run the install-typography chunk manually first.")
+}
+
+available_fonts <- systemfonts::system_fonts() |>
+  as_tibble()
+
+missing_fonts <- setdiff(
+  c(plot_body_font, plot_title_font),
+  available_fonts$family
+)
+
+if (length(missing_fonts) > 0L) {
+  stop("Missing font families: ", paste(missing_fonts, collapse = ", "),
+       ". Run install-typography, or choose installed Japanese fonts.",
+       " Restart R if newly downloaded fonts are not yet discovered.")
+}
+
+available_fonts |>
+  filter(family %in% c(plot_body_font, plot_title_font)) |>
+  distinct(family, style) |>
+  arrange(family, style)
+
+# Shared typography for both maps and analytical charts.
+konbini_typography <- theme(
+  text = element_text(family = plot_body_font, colour = "#263e3c"),
+  plot.title = element_text(
+    family = plot_title_font, face = "bold", size = 20,
+    margin = margin(b = 7)
+  ),
+  plot.subtitle = element_text(size = 11, colour = "#586961",
+                               margin = margin(b = 12)),
+  plot.caption = element_text(size = 9, colour = "#586961",
+                              margin = margin(t = 10)),
+  plot.title.position = "plot",
+  plot.caption.position = "plot",
+  plot.background = element_rect(fill = "white", colour = NA),
+  plot.margin = margin(14, 16, 14, 16)
+)
+
+konbini_chart_theme <- theme_minimal(
+  base_family = plot_body_font, base_size = 12
+) +
+  konbini_typography +
+  theme(panel.grid.minor = element_blank())
+
+konbini_map_theme <- theme_void(
+  base_family = plot_body_font, base_size = 12
+) +
+  konbini_typography +
+  theme(legend.position = "none")
+
+# Exploratory ggplots without an explicit theme use the chart theme.
+theme_set(konbini_chart_theme)
+```
+
+```{r}
+#| label: check-japanese-typography
+#| fig-height: 2.5
+
+# Quick visual glyph check before doing spatial analysis.
+ggplot() +
+  annotate("text", x = 0, y = 0.5,
+           label = "東京23区 · 世田谷区 · 大田区 · 新宿区",
+           family = plot_body_font, size = 5) +
+  coord_cartesian(xlim = c(-1, 1), ylim = c(0, 1)) +
+  konbini_map_theme +
+  labs(title = "東京二十三景",
+       subtitle = "Japanese typography / field atlas")
+```
+
+If the preview shows missing characters, check the selected font names and the active graphics device. The plots intentionally use a white background in both HTML colour modes; the browser theme switch does not rerender ggplot images.
+
+Other Google Fonts to explore: [Shippori Mincho](https://fonts.google.com/specimen/Shippori+Mincho) for literary headings, [Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New) for contemporary labels, and [DotGothic16](https://fonts.google.com/specimen/DotGothic16) for retro signage.
 
 ```{r}
 #| label: setup-inventory
@@ -116,6 +230,7 @@ Tokyo Metropolis includes the special wards, Tama and islands. Here we study onl
 #| label: inspect-administrative-areas
 n03_tokyo |>
   st_drop_geometry() |>
+  as_tibble() |>
   count(N03_004, N03_007, name = "polygon_features") |>
   arrange(N03_007) |>
   print(n = Inf)
@@ -131,11 +246,12 @@ tokyo_23_raw <- n03_tokyo |>
 
 ward_identities <- tokyo_23_raw |>
   st_drop_geometry() |>
+  as_tibble() |>
   distinct(ward_code = as.character(N03_007),
            ward_name = N03_004) |>
   arrange(ward_code)
 
-print(ward_identities, n = Inf)
+print(as_tibble(ward_identities), n = Inf)
 
 stopifnot(
   nrow(ward_identities) == 23L,
@@ -175,8 +291,7 @@ tokyo_23
 #| label: plot-ward-geography
 ggplot(tokyo_23) +
   geom_sf(aes(fill = ward_name), colour = "white", linewidth = 0.3) +
-  theme_void() +
-  theme(legend.position = "none") +
+  konbini_map_theme +
   labs(title = "東京23区", subtitle = "Twenty-three special wards",
        caption = "MLIT N03 · 2026-01-01 · CC BY 4.0")
 ```
@@ -250,7 +365,7 @@ ggplot() +
           colour = "#b9b7af", linewidth = 0.25) +
   geom_sf(data = tokyo_23_konbini, colour = "#284b63",
           size = 0.25, alpha = 0.65) +
-  theme_void() +
+  konbini_map_theme +
   labs(title = "The geography of convenience",
        subtitle = "Mapped convenience store nodes in Tokyo's special wards",
        caption = "© OpenStreetMap contributors · ODbL 1.0 | MLIT N03 · CC BY 4.0")
@@ -280,7 +395,7 @@ ward_counts <- ward_identities |>
 
 stopifnot(sum(ward_counts$konbini_count) == nrow(tokyo_23_table))
 
-print(ward_counts, n = Inf)
+print(as_tibble(ward_counts), n = Inf)
 ```
 
 ```{r}
@@ -290,7 +405,7 @@ ggplot(ward_counts,
        aes(x = konbini_count, y = reorder(ward_name, konbini_count))) +
   geom_col(fill = "#507c83") +
   scale_x_continuous(labels = scales::label_comma()) +
-  theme_minimal() +
+  konbini_chart_theme +
   labs(title = "Abundance",
        subtitle = "Mapped convenience stores by ward",
        x = "Mapped OSM nodes", y = NULL)
@@ -321,6 +436,7 @@ ward_brand_composition <- tokyo_23_table |>
 
 ward_brand_composition |>
   arrange(ward_code, desc(konbini_count)) |>
+  as_tibble() |>
   print(n = 30)
 
 # Grain: one ward × observed brand group.
@@ -336,11 +452,11 @@ Display the three major store concepts, Other and Unclassified. Preserve detaile
 brand_order <- c("7-Eleven", "FamilyMart", "Lawson", "Other", "Unclassified")
 
 brand_colours <- c(
-  "7-Eleven" = "#e77824",
-  "FamilyMart" = "#00a650",
+  "7-Eleven" = "#f4811f",
+  "FamilyMart" = "#45a834",
   "Lawson" = "#0068b7",
-  "Other" = "#c8c0b0",
-  "Unclassified" = "#999999"
+  "Other" = "#bcb6a7",
+  "Unclassified" = "#777b78"
 )
 
 ward_composition_simple <- ward_brand_composition |>
@@ -378,7 +494,7 @@ ggplot(ward_composition_simple,
   scale_fill_manual(values = brand_colours, drop = FALSE) +
   scale_x_continuous(labels = scales::label_percent()) +
   scale_y_discrete(drop = FALSE) +
-  theme_minimal() +
+  konbini_chart_theme +
   theme(legend.position = "bottom") +
   labs(title = "The Convenience Kingdoms",
        subtitle = "Store-concept composition by ward, ordered by abundance",
