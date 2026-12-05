@@ -5,8 +5,10 @@ An R-first analysis branch. Discover the geography before deciding what to exhib
 
 Install missing packages once:
 ```r
-install.packages(c("sf", "osmextract", "dplyr", "jsonlite"))
+install.packages(c("tidyverse", "fs", "sf", "osmextract", "jsonlite"))
 ```
+
+The scripts are numbered, commented RStudio walkthroughs using tidyverse and fs. No custom named functions to unpack. Run sections in sequence, or source a complete script from the repository root. Intermediate objects are deliberately visible in the Environment pane. Script 11 reuses the existing inventory cache; delete that cache only if you deliberately want to inspect or rerun the extraction and brand-classification steps. Restart the R session when changing source files or boundaries to avoid reusing stale in-memory objects.
 
 ### 01. Inventory the existing extract
 ```r
@@ -49,6 +51,6 @@ Sys.unsetenv(c("KONBINI_GRID_M","KONBINI_RADIUS_M","KONBINI_TOP"))
 
 All results stay under gitignored data/raw/konbini-kanto/ (CSV summaries, scoped sf objects, reusable Voronoi geometry, RDS cache); no website or Quarto render required. Inspect shortlists, coordinates, and OSM links before choosing an artwork. Next: real-store entity reconciliation, hexbin brand composition, Delaunay neighbours, exact/constrained largest empty circle, optional station proximity and interactive exhibition.
 
-No-data alias self-test: `Rscript scripts/11_inventory_kanto_konbini.R --self-test`.
+For interactive inspection, try `View(konbini_table)`, `View(prefecture_lookup)`, `View(excluded_points)`, `View(grid_metrics)`, or `View(oasis)`. Plotting suggestions at the end of each script are commented out; no artwork is produced automatically. Voronoi site IDs are local to each run and can differ from the original script’s ordering; use OSM node IDs and coordinates for comparison.
 
 Data: © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. Optional boundary: geoBoundaries, https://www.geoboundaries.org/; preserve the downloaded metadata and its source/license when publishing.
