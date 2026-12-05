@@ -348,10 +348,54 @@ stopifnot(
 tokyo_23
 ```
 
+### The atlas palette
+
+Administrative areas are categories, not a quantitative scale. Use a quiet,
+Japanese field-atlas palette for geography; reserve vivid convenience-store
+brand colours for the observations themselves.
+
+```{r}
+#| label: setup-ward-palette
+
+# Tokyo Porcelain — indigo, celadon, clay, ochre and warm stone.
+# Assign a fixed colour to each official ward code, independent of row order.
+ward_palette <- c(
+  "13101" = "#597E91", # 千代田区
+  "13102" = "#C4A16D", # 中央区
+  "13103" = "#839D91", # 港区
+  "13104" = "#B77F70", # 新宿区
+  "13105" = "#A8B9C5", # 文京区
+  "13106" = "#8D9E71", # 台東区
+  "13107" = "#718AA7", # 墨田区
+  "13108" = "#D2B8A0", # 江東区
+  "13109" = "#4D807C", # 品川区
+  "13110" = "#B7A278", # 目黒区
+  "13111" = "#A2B4A4", # 大田区
+  "13112" = "#788FA4", # 世田谷区
+  "13113" = "#D0A197", # 渋谷区
+  "13114" = "#658E83", # 中野区
+  "13115" = "#C2B596", # 杉並区
+  "13116" = "#8B9EB1", # 豊島区
+  "13117" = "#D4C2A4", # 北区
+  "13118" = "#9C827E", # 荒川区
+  "13119" = "#739A9D", # 板橋区
+  "13120" = "#A0AC83", # 練馬区
+  "13121" = "#B48E60", # 足立区
+  "13122" = "#ADBCC7", # 葛飾区
+  "13123" = "#8FA39C"  # 江戸川区
+)
+
+stopifnot(
+  setequal(names(ward_palette), tokyo_23$ward_code),
+  !anyDuplicated(unname(ward_palette))
+)
+```
+
 ```{r}
 #| label: plot-ward-geography
 ggplot(tokyo_23) +
-  geom_sf(aes(fill = ward_name), colour = "white", linewidth = 0.3) +
+  geom_sf(aes(fill = ward_code), colour = "#ffffff", linewidth = 0.45) +
+  scale_fill_manual(values = ward_palette) +
   konbini_map_theme +
   labs(title = "東京23区", subtitle = "Twenty-three special wards",
        caption = "MLIT N03 · 2026-01-01 · CC BY 4.0")
