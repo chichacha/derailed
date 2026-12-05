@@ -73,4 +73,4 @@ konbini_scope <- list(points=x,mask=mainland,prefectures=pref_main,counts=counts
   scope_rule="Largest connected land polygon of the union of seven Kanto prefectures; no detached islands")
 saveRDS(konbini_scope,file.path(out,"mainland-scope.rds"))
 message("Mainland nodes: ",nrow(x)," / ",nrow(konbini_inventory$points)," in original extract.")
-print(counts,n=40)
+print(tibble::as_tibble(counts), n=40)
