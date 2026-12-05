@@ -32,6 +32,60 @@ library(here)
 here::i_am("research/konbini/01_tokyo_23_wards.qmd")
 ```
 
+### Table setup — from inspection to publication
+
+Use `knitr::kable()` for compact inspection tables and `gt` for analytical findings. Table formatting is a presentation operation: keep numeric values and identifiers in the underlying tibbles.
+
+Run this installation chunk manually once if needed.
+
+```{r}
+#| label: install-table-packages
+#| eval: false
+install.packages("gt")
+```
+
+```{r}
+#| label: setup-tables
+if (!requireNamespace("gt", quietly = TRUE)) {
+  stop("Run install-table-packages manually, then render again.")
+}
+
+# Shared table design tokens. Keep the data itself unchanged.
+table_font <- c("Noto Sans JP", "Hiragino Sans", "Yu Gothic", "sans-serif")
+table_ink <- "#263e3c"
+table_paper <- "#ffffff"
+table_rule <- "#d8d1c3"
+table_header <- "#efebe1"
+```
+
+The editorial tables use a white mount in both document colour modes, like the ggplot figures. Routine inspection tables follow the surrounding document theme.
+
+```{=html}
+<style>
+/* Local presentation only; keep gt text and heatmap colours legible at night. */
+.konbini-gt {
+  --konbini-ink: #263e3c;
+  --konbini-muted: #586961;
+  --konbini-panel: #efebe1;
+  --konbini-rule: #d8d1c3;
+  --bs-body-color: #263e3c;
+  --bs-body-bg: #ffffff;
+  color-scheme: light;
+  color: #263e3c;
+  background: #ffffff;
+  border: 1px solid #d8d1c3;
+  border-radius: .3rem;
+  padding: .65rem;
+  margin-block: 1rem;
+  overflow-x: auto;
+}
+.konbini-gt input, .konbini-gt select {
+  color: #263e3c;
+  background: #ffffff;
+}
+</style>
+```
+
 ### Typography — Japanese field atlas
 
 The HTML document and the R graphics device have separate font systems. The SCSS controls the document; the setup below controls ggplot figures, including Japanese ward names.
@@ -89,7 +143,8 @@ if (length(missing_fonts) > 0L) {
 available_fonts |>
   filter(family %in% c(plot_body_font, plot_title_font)) |>
   distinct(family, style) |>
-  arrange(family, style)
+  arrange(family, style) |>
+  knitr::kable(col.names = c("Font family", "Style"))
 
 # Shared typography for both maps and analytical charts.
 konbini_typography <- theme(
@@ -217,7 +272,9 @@ research_inputs <- tibble(
   file_md5 = unname(tools::md5sum(file))
 )
 
-research_inputs
+research_inputs |>
+  mutate(file = fs::path_rel(file, start = here())) |>
+  knitr::kable(col.names = c("Asset", "Local file", "MD5"))
 ```
 
 **Grain and limitations.** One OSM node tagged shop=convenience is an observation, not a verified physical-store census. Stores mapped only as areas are outside this inventory. Brand groups come from script 11's provisional classification, including name-based heuristics. The OSM and N03 snapshot dates need not coincide.
@@ -233,7 +290,10 @@ n03_tokyo |>
   as_tibble() |>
   count(N03_004, N03_007, name = "polygon_features") |>
   arrange(N03_007) |>
-  print(n = Inf)
+  knitr::kable(
+    col.names = c("Municipality", "Administrative code", "Polygon features"),
+    format.args = list(big.mark = ",")
+  )
 ```
 
 ```{r}
@@ -251,13 +311,14 @@ ward_identities <- tokyo_23_raw |>
            ward_name = N03_004) |>
   arrange(ward_code)
 
-print(as_tibble(ward_identities), n = Inf)
-
 stopifnot(
   nrow(ward_identities) == 23L,
   !anyDuplicated(ward_identities$ward_name),
   setequal(ward_identities$ward_code, as.character(13101:13123))
 )
+
+ward_identities |>
+  knitr::kable(col.names = c("Ward code", "Special ward"))
 ```
 
 ### One ward, one geometry
@@ -331,7 +392,12 @@ ward_match_audit <- tibble(
     TRUE ~ "Outside 23 wards"
   ))
 
-ward_match_audit |> count(status)
+ward_match_audit |>
+  count(status, name = "mapped_nodes") |>
+  knitr::kable(
+    col.names = c("Spatial match status", "Mapped nodes"),
+    format.args = list(big.mark = ",")
+  )
 ```
 
 ```{r}
@@ -395,8 +461,41 @@ ward_counts <- ward_identities |>
 
 stopifnot(sum(ward_counts$konbini_count) == nrow(tokyo_23_table))
 
-print(as_tibble(ward_counts), n = Inf)
 ```
+
+::: {.konbini-gt}
+```{r}
+#| label: table-ward-abundance
+
+# Rank for display only. Tied counts receive the same rank.
+ward_counts |>
+  mutate(rank = min_rank(desc(konbini_count)),
+         share_of_23 = konbini_count / sum(konbini_count)) |>
+  select(rank, ward_name, ward_code, konbini_count, share_of_23) |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "Abundance · 東京23区",
+    subtitle = "Mapped convenience nodes, ranked by count"
+  ) |>
+  gt::cols_label(
+    rank = "Rank", ward_name = "Ward", ward_code = "Code",
+    konbini_count = "Mapped nodes", share_of_23 = "Share of 23 wards"
+  ) |>
+  gt::fmt_integer(columns = c(rank, konbini_count), use_seps = TRUE) |>
+  gt::fmt_percent(columns = share_of_23, decimals = 1) |>
+  gt::tab_source_note("Denominator: all mapped nodes assigned to the 23 wards.") |>
+  gt::tab_options(
+    table.font.names = table_font,
+    table.background.color = table_paper,
+    table.font.color = table_ink,
+    column_labels.background.color = table_header,
+    table.border.top.color = table_rule,
+    table.font.size = gt::px(13),
+    heading.align = "left",
+    data_row.padding = gt::px(5)
+  )
+```
+:::
 
 ```{r}
 #| label: plot-ward-counts
@@ -434,14 +533,50 @@ ward_brand_composition <- tokyo_23_table |>
          brand_share = konbini_count / ward_total) |>
   ungroup()
 
-ward_brand_composition |>
-  arrange(ward_code, desc(konbini_count)) |>
-  as_tibble() |>
-  print(n = 30)
-
 # Grain: one ward × observed brand group.
 # Share denominator: all mapped convenience nodes in that ward.
 ```
+
+::: {.konbini-gt}
+```{r}
+#| label: table-brand-detail
+
+# Full detail, not just the first 30 rows. Counts and shares stay numeric.
+ward_brand_composition |>
+  arrange(ward_code, desc(konbini_count), brand_group) |>
+  select(ward_name, brand_group, konbini_count, ward_total, brand_share) |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "The brand register",
+    subtitle = "Explore every observed store concept in every ward"
+  ) |>
+  gt::cols_label(
+    ward_name = "Ward", brand_group = "Store concept",
+    konbini_count = "Nodes", ward_total = "Ward total",
+    brand_share = "Within-ward share"
+  ) |>
+  gt::fmt_integer(columns = c(konbini_count, ward_total)) |>
+  gt::fmt_percent(columns = brand_share, decimals = 1) |>
+  gt::tab_options(
+    table.font.names = table_font,
+    table.background.color = table_paper,
+    table.font.color = table_ink,
+    column_labels.background.color = table_header,
+    table.font.size = gt::px(13),
+    heading.align = "left"
+  ) |>
+  gt::opt_interactive(
+    use_search = TRUE,
+    use_filters = TRUE,
+    use_sorting = TRUE,
+    use_pagination = TRUE,
+    use_page_size_select = TRUE,
+    page_size_default = 10
+  )
+```
+:::
+
+Search, sort or filter the table to investigate an individual ward or store concept. A missing ward–brand combination means no mapped nodes of that brand were observed in the ward.
 
 ### A first composition chart
 
@@ -502,6 +637,91 @@ ggplot(ward_composition_simple,
 ```
 
 A ward with zero mapped nodes has no composition denominator; its row is retained in the abundance chart, not treated as a 0% brand mix.
+
+### The brand signature matrix
+
+What if every ward had a colour-coded commercial fingerprint? Pivot the five display categories into columns. The heatmap uses a shared 0–100% scale across all brands, so equal shares have comparable intensity within their respective palettes.
+
+```{r}
+#| label: prepare-brand-matrix
+
+# Build the full ward × category grid explicitly.
+# Missing categories in a populated ward are zero; empty wards are NA.
+ward_brand_matrix <- tidyr::expand_grid(
+  ward_code = ward_counts$ward_code,
+  brand_category = brand_order
+) |>
+  left_join(ward_counts, by = "ward_code") |>
+  rename(ward_total = konbini_count) |>
+  left_join(
+    ward_composition_simple |>
+      transmute(ward_code, brand_category = as.character(brand_category),
+                category_count = konbini_count),
+    by = c("ward_code", "brand_category")
+  ) |>
+  mutate(
+    category_count = replace_na(category_count, 0L),
+    brand_share = if_else(ward_total > 0L,
+                          category_count / ward_total, NA_real_)
+  ) |>
+  select(ward_code, ward_name, ward_total, brand_category, brand_share) |>
+  pivot_wider(names_from = brand_category, values_from = brand_share) |>
+  arrange(desc(ward_total), ward_code) |>
+  select(ward_name, ward_total, all_of(brand_order))
+
+stopifnot(
+  nrow(ward_brand_matrix) == 23L,
+  all(abs(rowSums(ward_brand_matrix[ward_brand_matrix$ward_total > 0L,
+                                    brand_order, drop = FALSE]) - 1) < 1e-8)
+)
+```
+
+::: {.konbini-gt}
+```{r}
+#| label: table-brand-matrix
+
+ward_brand_matrix |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "The Convenience Kingdoms",
+    subtitle = "東京二十三景 · Brand signature by ward"
+  ) |>
+  gt::cols_label(ward_name = "Ward", ward_total = "Total") |>
+  gt::fmt_integer(columns = ward_total) |>
+  gt::fmt_percent(columns = all_of(brand_order), decimals = 1) |>
+  gt::sub_missing(columns = all_of(brand_order), missing_text = "—") |>
+  gt::data_color(columns = `7-Eleven`, method = "numeric",
+                 palette = c("#ffffff", brand_colours[["7-Eleven"]]),
+                 domain = c(0, 1), na_color = "#efebe1") |>
+  gt::data_color(columns = FamilyMart, method = "numeric",
+                 palette = c("#ffffff", brand_colours[["FamilyMart"]]),
+                 domain = c(0, 1), na_color = "#efebe1") |>
+  gt::data_color(columns = Lawson, method = "numeric",
+                 palette = c("#ffffff", brand_colours[["Lawson"]]),
+                 domain = c(0, 1), na_color = "#efebe1") |>
+  gt::data_color(columns = Other, method = "numeric",
+                 palette = c("#ffffff", brand_colours[["Other"]]),
+                 domain = c(0, 1), na_color = "#efebe1") |>
+  gt::data_color(columns = Unclassified, method = "numeric",
+                 palette = c("#ffffff", brand_colours[["Unclassified"]]),
+                 domain = c(0, 1), na_color = "#efebe1") |>
+  gt::tab_source_note(
+    "Darker cells indicate higher within-ward shares. All colours use a fixed 0–100% domain. — means no denominator."
+  ) |>
+  gt::tab_options(
+    table.font.names = table_font,
+    table.background.color = table_paper,
+    table.font.color = table_ink,
+    column_labels.background.color = table_header,
+    table.border.top.color = table_rule,
+    table.font.size = gt::px(12),
+    heading.align = "left",
+    data_row.padding = gt::px(5)
+  )
+```
+:::
+
+Compare the heatmap with the stacked bar chart: the matrix exposes individual brand shares while the stacked bars emphasize the composition as a whole.
 
 **Field notes**
 
