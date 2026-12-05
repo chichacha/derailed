@@ -1,0 +1,424 @@
+---
+title: "KONBINI — 東京二十三景"
+subtitle: "Twenty-three views of convenience · Research notebook 01"
+format:
+  html:
+    toc: true
+    fig-width: 9
+    fig-height: 6
+---
+
+## Research question
+
+How does the abundance and brand composition of mapped convenience stores vary across Tokyo's 23 special wards?
+
+This is a working research notebook, not a finished story. Explore one chunk at a time in Positron, record surprises, and render periodically from a clean R session.
+
+## 00 — The pantry
+
+Load existing local assets from scripts 11 and 12b. No downloads, PBF extraction or modification of source files.
+
+```{r}
+#| label: setup-packages
+library(tidyverse)
+library(fs)
+library(sf)
+library(here)
+
+# Find the repository from either the notebook directory or its root.
+here::i_am("research/konbini/01_tokyo_23_wards.qmd")
+```
+
+```{r}
+#| label: setup-inventory
+inventory_root <- here("data", "raw", "konbini-kanto")
+
+if (!dir_exists(inventory_root)) {
+  stop("Missing inventory directory. Run script 11 first.")
+}
+
+inventory_files <- dir_ls(inventory_root, recurse = TRUE, type = "file")
+inventory_files <- inventory_files[path_file(inventory_files) == "inventory.rds"]
+
+print(inventory_files)
+
+# Do not silently choose among different OSM snapshots.
+if (length(inventory_files) != 1L) {
+  stop("Expected one inventory.rds. Inspect inventory_files and explicitly select a snapshot.")
+}
+
+inventory_file <- inventory_files[1]
+konbini_inventory <- readRDS(inventory_file)
+konbini_points <- konbini_inventory$points
+
+stopifnot(
+  inherits(konbini_points, "sf"),
+  all(c("osm_node_id", "brand_group") %in% names(konbini_points)),
+  nrow(konbini_points) > 0L,
+  !anyNA(konbini_points$osm_node_id),
+  !anyDuplicated(konbini_points$osm_node_id),
+  !is.na(st_crs(konbini_points))
+)
+
+nrow(konbini_points)
+konbini_inventory$source_md5
+```
+
+```{r}
+#| label: setup-boundaries
+
+# Official January 1, 2026 N03 snapshot downloaded by script 12b.
+tokyo_dir <- here("data", "raw", "boundaries", "japan",
+                  "n03", "2026", "tokyo", "extracted")
+
+if (!dir_exists(tokyo_dir)) {
+  stop("Missing Tokyo boundaries. Run script 12b first.")
+}
+
+tokyo_files <- dir_ls(tokyo_dir, recurse = TRUE, type = "file")
+tokyo_candidates <- tokyo_files[str_detect(str_to_lower(tokyo_files), "[.]geojson$")]
+
+# Same preference as script 12b: GeoJSON, then shapefile.
+if (length(tokyo_candidates) == 0L) {
+  tokyo_candidates <- tokyo_files[str_detect(str_to_lower(tokyo_files), "[.]shp$")]
+}
+
+print(tokyo_candidates)
+
+if (length(tokyo_candidates) != 1L) {
+  stop("Expected one Tokyo boundary file. Inspect tokyo_files.")
+}
+
+tokyo_boundary_file <- tokyo_candidates[1]
+n03_tokyo <- st_read(tokyo_boundary_file, quiet = TRUE)
+
+stopifnot(
+  all(c("N03_001", "N03_004", "N03_007") %in% names(n03_tokyo)),
+  !is.na(st_crs(n03_tokyo))
+)
+
+research_inputs <- tibble(
+  asset = c("KONBINI inventory", "MLIT N03 Tokyo boundary"),
+  file = c(as.character(inventory_file), as.character(tokyo_boundary_file)),
+  file_md5 = unname(tools::md5sum(file))
+)
+
+research_inputs
+```
+
+**Grain and limitations.** One OSM node tagged shop=convenience is an observation, not a verified physical-store census. Stores mapped only as areas are outside this inventory. Brand groups come from script 11's provisional classification, including name-based heuristics. The OSM and N03 snapshot dates need not coincide.
+
+## 01 — Establish the geography
+
+Tokyo Metropolis includes the special wards, Tama and islands. Here we study only the 23 special wards.
+
+```{r}
+#| label: inspect-administrative-areas
+n03_tokyo |>
+  st_drop_geometry() |>
+  count(N03_004, N03_007, name = "polygon_features") |>
+  arrange(N03_007) |>
+  print(n = Inf)
+```
+
+```{r}
+#| label: select-special-wards
+
+# Select the municipal names ending in 区 within Tokyo.
+# Cross-check against the 23 official ward codes.
+tokyo_23_raw <- n03_tokyo |>
+  filter(str_ends(N03_004, "区"))
+
+ward_identities <- tokyo_23_raw |>
+  st_drop_geometry() |>
+  distinct(ward_code = as.character(N03_007),
+           ward_name = N03_004) |>
+  arrange(ward_code)
+
+print(ward_identities, n = Inf)
+
+stopifnot(
+  nrow(ward_identities) == 23L,
+  !anyDuplicated(ward_identities$ward_name),
+  setequal(ward_identities$ward_code, as.character(13101:13123))
+)
+```
+
+### One ward, one geometry
+
+A ward may consist of several polygon fragments. Grouping and summarising an sf object unions those pieces.
+
+```{r}
+#| label: dissolve-ward-polygons
+
+# WGS 84 / UTM zone 54N: planar coordinates in metres.
+tokyo_crs <- 32654L
+
+tokyo_23 <- tokyo_23_raw |>
+  st_transform(tokyo_crs) |>
+  st_make_valid() |>
+  group_by(ward_code = as.character(N03_007),
+           ward_name = N03_004) |>
+  summarise(.groups = "drop")
+
+stopifnot(
+  nrow(tokyo_23) == 23L,
+  !anyDuplicated(tokyo_23$ward_code),
+  all(st_is_valid(tokyo_23)),
+  !any(st_is_empty(tokyo_23))
+)
+
+tokyo_23
+```
+
+```{r}
+#| label: plot-ward-geography
+ggplot(tokyo_23) +
+  geom_sf(aes(fill = ward_name), colour = "white", linewidth = 0.3) +
+  theme_void() +
+  theme(legend.position = "none") +
+  labs(title = "東京23区", subtitle = "Twenty-three special wards",
+       caption = "MLIT N03 · 2026-01-01 · CC BY 4.0")
+```
+
+**Field notes:** What shapes or geographic relationships surprise me?
+
+## 02 — Locate convenience
+
+Which ward contains each store point? Project the full inventory to the same CRS. The spatial join itself defines the study area; we do not need the earlier prefectural mask.
+
+```{r}
+#| label: project-inventory
+konbini_projected <- konbini_points |>
+  st_transform(st_crs(tokyo_23))
+
+stopifnot(st_crs(konbini_projected) == st_crs(tokyo_23))
+```
+
+### Inspect spatial relationships before joining
+
+The sparse list from st_within holds matching ward indices for each point. Points outside the area have zero matches. Points exactly on a boundary may intersect but not be strictly within a polygon.
+
+```{r}
+#| label: inspect-ward-matches
+within_matches <- st_within(konbini_projected, tokyo_23)
+intersect_matches <- st_intersects(konbini_projected, tokyo_23)
+
+ward_match_audit <- tibble(
+  osm_node_id = konbini_projected$osm_node_id,
+  within_n = lengths(within_matches),
+  intersects_n = lengths(intersect_matches)
+) |>
+  mutate(status = case_when(
+    within_n > 1L ~ "Multiple interior matches",
+    within_n == 1L ~ "Assigned",
+    intersects_n > 0L ~ "Boundary only",
+    TRUE ~ "Outside 23 wards"
+  ))
+
+ward_match_audit |> count(status)
+```
+
+```{r}
+#| label: join-points-to-wards
+
+# Stop rather than count a point in more than one ward.
+stopifnot(!any(ward_match_audit$within_n > 1L))
+
+tokyo_23_konbini <- konbini_projected |>
+  st_join(tokyo_23, join = st_within, left = FALSE)
+
+stopifnot(
+  nrow(tokyo_23_konbini) > 0L,
+  !anyDuplicated(tokyo_23_konbini$osm_node_id),
+  nrow(tokyo_23_konbini) == sum(ward_match_audit$within_n == 1L)
+)
+
+tokyo_23_table <- tokyo_23_konbini |>
+  st_drop_geometry() |>
+  as_tibble()
+
+nrow(tokyo_23_table)
+```
+
+Boundary-only points are counted in the audit and excluded from the strict-interior analysis, rather than assigned arbitrarily.
+
+```{r}
+#| label: plot-konbini-locations
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#f1eee7",
+          colour = "#b9b7af", linewidth = 0.25) +
+  geom_sf(data = tokyo_23_konbini, colour = "#284b63",
+          size = 0.25, alpha = 0.65) +
+  theme_void() +
+  labs(title = "The geography of convenience",
+       subtitle = "Mapped convenience store nodes in Tokyo's special wards",
+       caption = "© OpenStreetMap contributors · ODbL 1.0 | MLIT N03 · CC BY 4.0")
+```
+
+**Field notes**
+
+- How many points fall within the 23 wards?
+- Does the map reveal unexpected concentrations?
+
+## 03 — Abundance
+
+How many mapped convenience stores does each ward contain?
+
+```{r}
+#| label: count-stores-by-ward
+
+# Start with all 23 wards, retaining even zero-count wards.
+ward_counts <- ward_identities |>
+  left_join(
+    tokyo_23_table |>
+      count(ward_code, ward_name, name = "konbini_count"),
+    by = c("ward_code", "ward_name")
+  ) |>
+  mutate(konbini_count = replace_na(konbini_count, 0L)) |>
+  arrange(desc(konbini_count), ward_code)
+
+stopifnot(sum(ward_counts$konbini_count) == nrow(tokyo_23_table))
+
+print(ward_counts, n = Inf)
+```
+
+```{r}
+#| label: plot-ward-counts
+#| fig-height: 8
+ggplot(ward_counts,
+       aes(x = konbini_count, y = reorder(ward_name, konbini_count))) +
+  geom_col(fill = "#507c83") +
+  scale_x_continuous(labels = scales::label_comma()) +
+  theme_minimal() +
+  labs(title = "Abundance",
+       subtitle = "Mapped convenience stores by ward",
+       x = "Mapped OSM nodes", y = NULL)
+```
+
+**Field notes**
+
+- Which ward has the most mapped stores? Which has the fewest?
+- Does this match my intuition?
+- Counts alone do not measure accessibility: ward area, population, daytime activity and mapping completeness all matter.
+
+## 04 — Composition
+
+Does each ward have a different brand signature?
+
+### All store concepts
+
+```{r}
+#| label: count-ward-brands
+ward_brand_composition <- tokyo_23_table |>
+  mutate(brand_group = coalesce(na_if(str_trim(brand_group), ""),
+                                "Unclassified")) |>
+  count(ward_code, ward_name, brand_group, name = "konbini_count") |>
+  group_by(ward_code, ward_name) |>
+  mutate(ward_total = sum(konbini_count),
+         brand_share = konbini_count / ward_total) |>
+  ungroup()
+
+ward_brand_composition |>
+  arrange(ward_code, desc(konbini_count)) |>
+  print(n = 30)
+
+# Grain: one ward × observed brand group.
+# Share denominator: all mapped convenience nodes in that ward.
+```
+
+### A first composition chart
+
+Display the three major store concepts, Other and Unclassified. Preserve detailed composition above. Lawson Store 100 and Natural Lawson remain distinct in the detailed table and fall into Other in this chart; no corporate-family rollup yet.
+
+```{r}
+#| label: simplify-brand-composition
+brand_order <- c("7-Eleven", "FamilyMart", "Lawson", "Other", "Unclassified")
+
+brand_colours <- c(
+  "7-Eleven" = "#e77824",
+  "FamilyMart" = "#00a650",
+  "Lawson" = "#0068b7",
+  "Other" = "#c8c0b0",
+  "Unclassified" = "#999999"
+)
+
+ward_composition_simple <- ward_brand_composition |>
+  mutate(
+    brand_category = case_when(
+      brand_group %in% c("7-Eleven", "FamilyMart", "Lawson", "Unclassified") ~ brand_group,
+      TRUE ~ "Other"
+    )
+  ) |>
+  group_by(ward_code, ward_name, brand_category) |>
+  summarise(konbini_count = sum(konbini_count), .groups = "drop") |>
+  left_join(
+    ward_counts |> select(ward_code, ward_total = konbini_count),
+    by = "ward_code"
+  ) |>
+  mutate(
+    brand_share = konbini_count / ward_total,
+    brand_category = factor(brand_category, levels = brand_order),
+    ward_name = factor(ward_name, levels = rev(ward_counts$ward_name))
+  )
+
+share_check <- ward_composition_simple |>
+  group_by(ward_code) |>
+  summarise(total_share = sum(brand_share), .groups = "drop")
+
+stopifnot(all(abs(share_check$total_share - 1) < 1e-8))
+```
+
+```{r}
+#| label: plot-brand-composition
+#| fig-height: 8
+ggplot(ward_composition_simple,
+       aes(x = brand_share, y = ward_name, fill = brand_category)) +
+  geom_col(position = position_stack(reverse = TRUE)) +
+  scale_fill_manual(values = brand_colours, drop = FALSE) +
+  scale_x_continuous(labels = scales::label_percent()) +
+  scale_y_discrete(drop = FALSE) +
+  theme_minimal() +
+  theme(legend.position = "bottom") +
+  labs(title = "The Convenience Kingdoms",
+       subtitle = "Store-concept composition by ward, ordered by abundance",
+       x = "Share of mapped convenience stores", y = NULL, fill = NULL)
+```
+
+A ward with zero mapped nodes has no composition denominator; its row is retained in the abundance chart, not treated as a 0% brand mix.
+
+**Field notes**
+
+- Where is FamilyMart especially prominent? Where is 7-Eleven?
+- Do smaller store concepts suggest interesting neighbourhood stories?
+- Is Unclassified concentrated in particular wards?
+
+## 05 — Discovery log
+
+Write observations after running the preceding chunks. Distinguish patterns in mapped data from explanations of why they exist.
+
+| Observation | Evidence | Possible explanation / next question |
+|---|---|---|
+| | | |
+| | | |
+
+### Open questions (not implemented yet)
+
+- Density: stores per square kilometre, versus simple abundance.
+- Diversity: how varied is the local brand mix?
+- Corporate family versus individual store concept.
+- Local dominance, desert, dessert and oasis.
+- Voronoi territories and boundary effects.
+
+No need to solve these today.
+
+## Sources and reproducibility
+
+- OpenStreetMap contributors, ODbL 1.0: <https://www.openstreetmap.org/copyright>. Local Kanto extract and the source fingerprint recorded by script 11.
+- 国土交通省 国土数値情報（行政区域データ）2026年版, January 1, 2026, CC BY 4.0: <https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2026.html>. The archive manifest from script 12b records original download URLs and checksums.
+- Research uses cached assets only. Raw data is not committed to Git.
+
+```{r}
+#| label: session-info
+sessionInfo()
+```
