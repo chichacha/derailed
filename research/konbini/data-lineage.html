@@ -35,11 +35,11 @@
 <div class="scroll" tabindex="0" aria-label="Scrollable lineage diagram">
 <svg viewBox="0 0 1120 535" role="img" aria-labelledby="svg-title svg-desc">
 <title id="svg-title">KONBINI source, raw, refined and curated data lineage</title><desc id="svg-desc">OpenStreetMap goes through a raw PBF and script 11 inventory. geoBoundaries ADM1 combines with inventory in script 12 mainland scope, producing prefecture brand shares. MLIT N03 raw boundaries combine with inventory in the Tokyo wards notebook, producing ward and ward by brand tables. Script 13 scouts geometry from mainland scope, with execution not confirmed.</desc>
-<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke" stroke-width="1.2"/></marker></defs>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="var(--muted)" stroke-width="1.2"/></marker></defs>
 <g><text class="stage" x="16" y="27">SOURCE</text><text class="stage-sub" x="16" y="47">External origin</text><text class="stage" x="280" y="27">RAW</text><text class="stage-sub" x="280" y="47">Preserved files</text><text class="stage" x="550" y="27">REFINED</text><text class="stage-sub" x="550" y="47">Reusable representations</text><text class="stage" x="850" y="27">CURATED</text><text class="stage-sub" x="850" y="47">Question-specific datasets</text></g>
 <!-- Wires are underneath the nodes; route tracing dims unrelated paths. -->
 <g data-route="pref ward"><path class="wire" d="M240 121 H280"/><path class="wire shared-wire" d="M500 121 H550"/></g>
-<g data-route="pref"><path class="wire" d="M240 264 H280"/><path class="wire boundary-wire" d="M500 264 H550"/><path class="wire shared-wire" d="M810 121 H825 V236 H810 V264 H850"/><path class="wire" d="M810 264 H850"/></g>
+<g data-route="pref"><path class="wire" d="M240 264 H280"/><path class="wire boundary-wire" d="M500 264 H550"/><path class="wire shared-wire" d="M810 121 H824 V202 H680 V219"/><path class="wire" d="M810 264 H850"/></g>
 <g data-route="ward"><path class="wire" d="M240 407 H280"/><path class="wire boundary-wire" d="M500 407 H550"/><path class="wire shared-wire" d="M810 121 H832 V390 H810"/><path class="wire" d="M810 407 H850"/></g>
 <g data-route="pref"><path class="wire" d="M680 309 V344 H843 V336 H850"/></g>
 <g class="node" data-route="pref ward"><rect x="16" y="76" width="224" height="90" rx="8"/><text x="30" y="102" class="node-title">OpenStreetMap</text><text x="30" y="124" class="node-sub">Mapped nodes and tags</text><text x="30" y="145" class="node-code">Geofabrik Kanto extract</text></g>
