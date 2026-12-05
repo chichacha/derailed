@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),W=1600;
-const areas={shibuya:'Shibuya',ginza:'Ginza',hiroo:'Hiroo',kamata:'Kamata',yokohama:'Yokohama',machida:'Machida',fujisawa:'Fujisawa'},AREA_M=4000,MAX_KM=AREA_M/1000;
-const japanese={shibuya:'渋谷',ginza:'銀座',hiroo:'広尾',kamata:'蒲田',yokohama:'横浜',machida:'町田',fujisawa:'藤沢'};
+const areas={shibuya:'Shibuya',ginza:'Ginza',hiroo:'Hiroo',kamata:'Kamata',yokohama:'Yokohama',machida:'Machida',fujisawa:'Fujisawa',sangenjaya:'Sangenjaya',tsujido:'Tsujido',kamiooka:'Kamiooka',unoki:'Unoki',niijima:'Niijima'},AREA_M=4000,MAX_KM=AREA_M/1000;
+const japanese={shibuya:'渋谷',ginza:'銀座',hiroo:'広尾',kamata:'蒲田',yokohama:'横浜',machida:'町田',fujisawa:'藤沢',sangenjaya:'三軒茶屋',tsujido:'辻堂',kamiooka:'上大岡',unoki:'鵜の木',niijima:'新島'};
 const palettes=[
  {name:'Tokyo Pop',bg:'#18234b',c:['#f9c32a','#f25586','#72dec6','#a5b8ff','#fd854f','#d8ef82','#efe0c8','#bd90e7']},
  {name:'Porcelain',bg:'#eae7df',c:['#12385d','#245983','#42789c','#6296ae','#477e89','#789aa5','#9ab7c3','#233f74']},

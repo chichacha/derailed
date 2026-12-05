@@ -1,6 +1,6 @@
 # Urban Cutouts · Edition 02 — Greater Tokyo / 街のかたち
 
-Seven candidates for The Familiar, a collection of personal geography: Shibuya, Ginza, Hiroo, Kamata, Yokohama (Chinatown/Kannai), Machida (Haramachida) and Fujisawa. Approximate artistic reference centres, not official station or district boundaries. Shibuya and Ginza retain their original centres; Shinjuku and Tokyo Station datasets are archived in place but no longer featured. Nominal 4 km study squares (overlap allowed), default 1.5 km crop. UTM 54N, EPSG:32654. Reuses the Edition 01 polygon schema and composer; Edition 01 remains unchanged.
+Twelve candidates for The Familiar, a growing collection of personal geography: Shibuya, Ginza, Hiroo, Kamata, Yokohama (Chinatown/Kannai), Machida (Haramachida), Fujisawa, Sangenjaya, Tsujido, Kamiooka, Unoki and Niijima (Honson). Niijima is optional until local extract coverage is confirmed. Approximate artistic reference centres, not official station or district boundaries. Shibuya and Ginza retain their original centres; Shinjuku and Tokyo Station datasets are archived in place but no longer featured. Nominal 4 km study squares (overlap allowed), default 1.5 km crop. UTM 54N, EPSG:32654. Reuses the Edition 01 polygon schema and composer; Edition 01 remains unchanged.
 
 ## First run
 From the repository root, with sf and jsonlite installed:
@@ -11,15 +11,23 @@ source("scripts/07_prepare_tokyo_cutouts.R")
 
 The script downloads the Geofabrik Kantō PBF only if absent, to `data/raw/osm/kanto/kanto-latest.osm.pbf`. Manual download: https://download.geofabrik.de/asia/japan/kanto.html (save the exact filename at that path). The full regional building GeoPackage is reconstructed once and cached by PBF checksum under `data/raw/urban-cutouts-tokyo/`; it can be large. Local RDS assets contain the full selected polygons and metrics. Subsequent runs reuse the PBF and regional GeoPackage. No automatic refresh. The same raw PBF can feed a future Tokyo road study. Raw caches are gitignored.
 
-For this branch, keep existing Shibuya/Ginza JSON and generate only the five new candidates using the cached region:
+Generate the new mainland candidates using the cached region (if the earlier five are missing, generate them too):
 
 ```r
-Sys.setenv(TOKYO_AREAS="hiroo,kamata,yokohama,machida,fujisawa")
+Sys.setenv(TOKYO_AREAS="sangenjaya,tsujido,kamiooka,unoki")
 source("scripts/07_prepare_tokyo_cutouts.R")
 Sys.unsetenv("TOKYO_AREAS")
 ```
 
-Then `quarto preview` and open `experiments/urban-cutouts-tokyo/index.html`. Missing JSON is explicit; no fabricated geometry. Generate all seven before publishing. If the existing files came from a different PBF checksum, regenerate all seven together. To audition them before committing to the exhibition, run `source("scripts/09_audition_greater_tokyo.R")`. It creates a local contact sheet at `data/raw/urban-cutouts-tokyo/greater-tokyo-audition.png` using the same 1.5 km crop and monochrome treatment for every candidate. All five new centres are provisional; use the composer overview and pan to refine them after reviewing the actual footprints. The scout remains an independent, unchanged research tool. A no-network self-test is available with `Rscript scripts/07_prepare_tokyo_cutouts.R --self-test`.
+Try Niijima separately so missing island coverage cannot interrupt the mainland workflow:
+```r
+Sys.setenv(TOKYO_AREAS="niijima")
+source("scripts/07_prepare_tokyo_cutouts.R")
+Sys.unsetenv("TOKYO_AREAS")
+```
+If the local Kanto PBF does not cover Honson, the script reports missing geometry; do not invent buildings or replace the cached snapshot automatically. The audition sheet will label Niijima as missing.
+
+Then `quarto preview` and open `experiments/urban-cutouts-tokyo/index.html`. Missing JSON is explicit; no fabricated geometry. Generate every featured candidate before publishing; omit any unavailable candidate from the published dropdown. If files came from different PBF checksums, regenerate the featured areas together. To audition them before committing to the exhibition, run `source("scripts/09_audition_greater_tokyo.R")`. It creates a local contact sheet at `data/raw/urban-cutouts-tokyo/greater-tokyo-audition.png` using the same 1.5 km crop and monochrome treatment for every candidate. The new centres are provisional; use the composer overview and pan to refine them after reviewing the actual footprints. The scout remains an independent, unchanged research tool. A no-network self-test is available with `Rscript scripts/07_prepare_tokyo_cutouts.R --self-test`.
 
 ## Geometry and composition
 - Full selected building polygons retained with holes, multipart geometry, OSM feature IDs, footprint area and compactness. Bounding-box candidate count is not an exact intersecting-building count or density estimate. Full footprint metrics are not clipped to the crop. No spatial deduplication.
