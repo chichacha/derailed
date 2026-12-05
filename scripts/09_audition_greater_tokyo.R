@@ -18,7 +18,7 @@ audition_greater_tokyo <- function() {
   dir.create(dirname(out),recursive=TRUE,showWarnings=FALSE)
   grDevices::png(out,width=1800,height=1900,res=150,bg="#f5efe2")
   on.exit(grDevices::dev.off(),add=TRUE)
-  par(mfrow=c(3,3),mar=c(.5,.5,1.8,.5),oma=c(2,0,2,0),xaxs="i",yaxs="i")
+  par(mfrow=c(3,3),mar=c(.5,.5,1.8,.5),oma=c(2,0,2,0),xaxs="i",yaxs="i",pty="s")
   h <- 750
   for(d in datasets) {
     plot.new()
@@ -31,6 +31,7 @@ audition_greater_tokyo <- function() {
       if(max(exterior[,1]) < -h || min(exterior[,1]) > h ||
          max(exterior[,2]) < -h || min(exterior[,2]) > h) next
       xy <- do.call(rbind,lapply(rings,function(r) rbind(r,c(NA_real_,NA_real_))))
+      xy <- xy[-nrow(xy),,drop=FALSE]
       polypath(xy[,1],xy[,2],col="#253b52",border=NA,rule="evenodd")
     }
     box(col="#b8b0a2")
