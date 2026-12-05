@@ -1,4 +1,4 @@
-# Urban Cutouts — The Art of Crowding / Tokyo by Station
+# Urban Cutouts — Greater Tokyo / The Art of Crowding
 # Run from repository root: source("scripts/07_prepare_tokyo_cutouts.R")
 # Download Kanto once if absent; reuse the exact local snapshot thereafter.
 suppressPackageStartupMessages({library(sf);library(jsonlite)})
@@ -7,14 +7,18 @@ pbf_url <- "https://download.geofabrik.de/asia/japan/kanto-latest.osm.pbf"
 pbf <- file.path(cache,basename(pbf_url))
 outcache <- file.path("data","raw","urban-cutouts-tokyo")
 outdir <- file.path("experiments","urban-cutouts-tokyo","data")
-# Approximate station-centred artistic reference points, not station boundaries.
+# Approximate artistic reference points, not official district boundaries.
+# Keep the original Shibuya/Ginza centres; audition the other five at equal scale.
+# Yokohama: Chinatown/Kannai; Hiroo: west of station; Kamata: between the two stations.
+# Machida: Haramachida; Fujisawa: south of station.
 study_areas <- data.frame(
-  id=c("shibuya","shinjuku","ginza","tokyo-station"),
-  city=rep("Tokyo",4),
-  label=c("Shibuya","Shinjuku","Ginza","Tokyo Station"),
-  lon=c(139.7015,139.7006,139.7652,139.7671),
-  lat=c(35.6586,35.6896,35.6719,35.6812),
+  id=c("shibuya","ginza","hiroo","kamata","yokohama","machida","fujisawa"),
+  city=c("Tokyo","Tokyo","Tokyo","Tokyo","Kanagawa","Tokyo","Kanagawa"),
+  label=c("Shibuya","Ginza","Hiroo","Kamata","Yokohama","Machida","Fujisawa"),
+  lon=c(139.7015,139.7652,139.7190,139.7208,139.6445,139.4460,139.4870),
+  lat=c(35.6586,35.6719,35.6515,35.5621,35.4434,35.5425,35.3363),
   stringsAsFactors=FALSE)
+# Retired studies remain on disk but are not part of the featured collection.
 epsg <- 32654L
 extent_m <- 4000
 # Polygon -> array of rings; multipolygon -> array of polygons.
@@ -82,7 +86,7 @@ prepare_buildings <- function(area,region){
   checksum <- region$checksum
   retrieved_at <- region$retrieved_at
   url <- region$url
-  message("[2/3] Selecting ",area$city," building footprints...")
+  message("[2/3] Selecting ",area$label," building footprints...")
   bb <- st_bbox(st_transform(st_buffer(window,250),4326))
   b <- st_read(gpkg,layer="buildings",wkt_filter=st_as_text(st_as_sfc(bb)),quiet=TRUE)
   if(!nrow(b)) stop("No building features in this study.")
