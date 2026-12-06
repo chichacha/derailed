@@ -1,0 +1,218 @@
+// KONBINI / Day & Night
+// Shared research typography and brand-inspired accents.
+// Quarto compiles this file with both Cosmo (day) and Darkly (night).
+// No external font dependencies. No changes to R-generated figures.
+//
+// Colour references:
+// https://www.brandcolorcode.com/7-eleven
+//   Orange #F4811F, green #008163, red #EE2526.
+// https://www.family.co.jp/company/news_releases/2018/20180928_02.html
+//   FamilyMart: green / white / blue (Pantone 361C / Process Blue C).
+// https://www.lawson.co.jp/company/news/detail/1519391_2504.html
+//   Lawson corporate colour: blue.
+// Additional references supplied for later checking:
+// https://encycolorpedia.com/companies/japan/seven-i-holdings-co
+// https://encycolorpedia.com/companies/japan/lawson
+// https://encycolorpedia.com/companies/japan/familymart
+// FamilyMart and Lawson hex values below are editorial approximations,
+// not verified corporate specifications. Night colours are adaptations.
+
+/*-- scss:defaults --*/
+
+$font-family-sans-serif: "Avenir Next", "Hiragino Sans", "Yu Gothic",
+  "Noto Sans JP", system-ui, sans-serif;
+$font-family-monospace: "SFMono-Regular", Menlo, Consolas, monospace;
+$font-size-root: 17px;
+$line-height-base: 1.65;
+$headings-font-weight: 600;
+$h1-font-size: 2.5rem;
+$h2-font-size: 1.55rem;
+$h3-font-size: 1.17rem;
+$toc-font-size: 0.82rem;
+$border-radius: 0.3rem;
+
+// Source / reference colours (shared across both modes).
+$konbini-seven-orange: #f4811f;
+$konbini-seven-green: #008163;
+$konbini-seven-red: #ee2526;
+$konbini-family-green: #45a834;
+$konbini-family-blue: #0086c4;
+$konbini-lawson-blue: #0068b7;
+
+/*-- scss:rules --*/
+
+// Quarto switches the body class when its native toggle is used.
+// Custom properties keep the same layout while changing the ink and paper.
+body.quarto-light {
+  --konbini-paper: #f8f5ed;
+  --konbini-ink: #263e3c;
+  --konbini-muted: #586961;
+  --konbini-panel: #efebe1;
+  --konbini-rule: #d8d1c3;
+  --konbini-link: #005e63;
+  --konbini-seven: #{$konbini-seven-orange};
+  --konbini-family: #{$konbini-family-green};
+  --konbini-lawson: #{$konbini-lawson-blue};
+  --konbini-other: #bcb6a7;
+  --konbini-unclassified: #777b78;
+  --konbini-observation: #27716b;
+  --konbini-hypothesis: #a8541c;
+  --konbini-question: #75588f;
+}
+
+body.quarto-dark {
+  --konbini-paper: #101d28;
+  --konbini-ink: #e5eef1;
+  --konbini-muted: #a8bdc8;
+  --konbini-panel: #182b38;
+  --konbini-rule: #344b5a;
+  --konbini-link: #8ad1dd;
+  --konbini-seven: #ffab65;
+  --konbini-family: #79df9a;
+  --konbini-lawson: #74bcff;
+  --konbini-other: #a1a9ac;
+  --konbini-unclassified: #697b88;
+  --konbini-observation: #8ad1dd;
+  --konbini-hypothesis: #ffab65;
+  --konbini-question: #c8b4ef;
+}
+
+body.quarto-light,
+body.quarto-dark {
+  // Align Bootstrap surfaces and tables with the selected paper and ink.
+  --bs-body-bg: var(--konbini-paper);
+  --bs-body-color: var(--konbini-ink);
+  --bs-border-color: var(--konbini-rule);
+  background-color: var(--konbini-paper);
+  color: var(--konbini-ink);
+}
+
+main.content {
+  // A small three-brand stripe: the visual signature of the series.
+  #title-block-header {
+    border-top: 5px solid transparent;
+    border-image: linear-gradient(
+      90deg,
+      var(--konbini-seven) 0% 33.333%,
+      var(--konbini-family) 33.333% 66.666%,
+      var(--konbini-lawson) 66.666% 100%
+    ) 1;
+    padding-top: 1.75rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--konbini-rule);
+    margin-bottom: 2rem;
+  }
+
+  h1.title {
+    color: var(--konbini-ink);
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+    margin-bottom: 0.65rem;
+  }
+
+  .subtitle {
+    color: var(--konbini-muted);
+    font-weight: 400;
+    font-size: 1.04rem;
+    line-height: 1.6;
+  }
+
+  h2 {
+    color: var(--konbini-ink);
+    letter-spacing: -0.015em;
+    margin-top: 2.7rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--konbini-rule);
+  }
+
+  h3 {
+    color: var(--konbini-ink);
+    margin-top: 1.8rem;
+  }
+
+  a:not(.anchorjs-link) {
+    color: var(--konbini-link);
+    text-underline-offset: 0.18em;
+  }
+
+  div.sourceCode,
+  pre.sourceCode {
+    background-color: var(--konbini-panel);
+    border-radius: 0.3rem;
+  }
+
+  div.sourceCode {
+    border: 1px solid var(--konbini-rule);
+  }
+
+  .cell-output-stdout pre {
+    color: var(--konbini-ink);
+    font-size: 0.83rem;
+    padding: 0.75rem;
+    border-left: 2px solid var(--konbini-rule);
+  }
+
+  table {
+    --bs-table-color: var(--konbini-ink);
+    --bs-table-bg: transparent;
+    --bs-table-border-color: var(--konbini-rule);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  table th {
+    color: var(--konbini-ink);
+    background-color: var(--konbini-panel);
+  }
+
+  figcaption,
+  .figure-caption,
+  caption {
+    color: var(--konbini-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  // R-generated figures retain their original colours in both modes.
+  // A neutral white mount keeps existing light-background plots legible.
+  .cell-output-display img {
+    background: #fff;
+    border-radius: 0.25rem;
+    padding: 0.45rem;
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+// Table of contents / navigation.
+#TOC {
+  a { color: var(--konbini-muted); }
+  .nav-link.active {
+    color: var(--konbini-link);
+    border-left-color: var(--konbini-link);
+  }
+}
+
+// Optional semantic research notes.
+// In a QMD, use fenced Divs: ::: {.observation} ... :::
+// These are presentation components, not claims about the data.
+/*-- scss:mixins --*/
+@mixin konbini-field-note($accent) {
+  border-left: 3px solid $accent;
+  border-radius: 0.25rem;
+  background: var(--konbini-panel);
+  padding: 1rem 1.2rem;
+  margin: 1.35rem 0;
+
+  > :last-child { margin-bottom: 0; }
+  strong:first-child { color: $accent; }
+}
+
+/*-- scss:rules --*/
+.observation { @include konbini-field-note(var(--konbini-observation)); }
+.hypothesis { @include konbini-field-note(var(--konbini-hypothesis)); }
+.open-question { @include konbini-field-note(var(--konbini-question)); }
+
+@media (max-width: 576px) {
+  main.content h1.title { font-size: 1.95rem; }
+}

@@ -1,0 +1,15 @@
+project:
+  type: default
+  output-dir: _output
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    code-fold: false
+
+execute:
+  echo: true
+  warning: true
+  error: false
+  cache: false

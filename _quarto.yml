@@ -1,6 +1,9 @@
 project:
   type: website
   output-dir: docs
+  render:
+    - "**/*.qmd"
+    - "!research/**"
   resources:
     - stories/coffee-lab/
     - stories/kitchen-series/

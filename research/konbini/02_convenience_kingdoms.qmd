@@ -1,0 +1,300 @@
+---
+title: "KONBINI — コンビニ王国"
+subtitle: "The Convenience Kingdoms · Research notebook 02"
+format:
+  html:
+    fig-width: 9
+    fig-height: 6
+knitr:
+  opts_chunk:
+    dev: ragg_png
+---
+
+## Research question
+
+Do the three major convenience-store concepts have distinctive spatial signatures in Tokyo? What can we learn by comparing their geographic distribution, relative specialization, and diversity instead of simply ranking counts?
+
+Notebook 01 established geography and composition. Here we differentiate. Start with portraits, then quantify what we see. No claim about sales, customer preference or commercial causation is implied.
+
+## 00 — The pantry
+
+Use the same source snapshots, ward definitions, point assignment rules and design tokens as notebook 01. The shared sequential script is [research-pantry.R](research-pantry.R); read it to inspect the preparation steps. This notebook can render in a fresh R session without rendering notebook 01 first.
+
+```{r}
+#| label: setup
+library(tidyverse)
+library(sf)
+library(fs)
+library(here)
+here::i_am("research/konbini/02_convenience_kingdoms.qmd")
+source(here("research", "konbini", "research-pantry.R"), local = TRUE)
+```
+
+```{r}
+#| label: input-provenance
+research_inputs |>
+  mutate(file = fs::path_rel(file, start = here())) |>
+  knitr::kable(col.names = c("Asset", "Local file", "MD5"))
+
+ward_match_audit |>
+  count(status, name = "nodes") |>
+  knitr::kable(format.args = list(big.mark = ","))
+```
+
+The grain is a mapped OSM convenience node, not a verified physical store. The shared pantry preserves original source attributes and uses provisional store-concept classification. All calculations are local and read-only with respect to input files.
+
+
+```{=html}
+<style>
+.konbini-gt { --konbini-ink:#263e3c; --konbini-muted:#586961; --konbini-panel:#efebe1; --konbini-rule:#d8d1c3; color-scheme:light; color:#263e3c; background:#fff; border:1px solid #d8d1c3; border-radius:.3rem; padding:.65rem; overflow-x:auto; }
+</style>
+```
+
+## 01 — Three portraits, one geography
+
+```{r}
+#| label: select-kingdoms
+kingdoms <- c("7-Eleven", "FamilyMart", "Lawson")
+
+kingdom_points <- tokyo_23_konbini |>
+  filter(brand_group %in% kingdoms) |>
+  mutate(brand_group = factor(brand_group, levels = kingdoms))
+
+kingdom_counts <- kingdom_points |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  count(brand_group, name = "mapped_nodes", .drop = FALSE) |>
+  mutate(share_of_23_wards = mapped_nodes / nrow(tokyo_23_konbini))
+
+stopifnot(all(kingdom_counts$mapped_nodes > 0))
+kingdom_counts |>
+  mutate(share_of_23_wards = scales::percent(share_of_23_wards, accuracy = 0.1)) |>
+  knitr::kable(col.names = c("Store concept", "Mapped nodes", "Share of all mapped nodes"),
+               format.args = list(big.mark = ","))
+```
+
+### The triptych
+
+All three maps have the same extent, projection, point size and opacity. Every point is an observation; dense overlaps may conceal individual points.
+
+```{r}
+#| label: plot-kingdom-triptych
+#| fig-width: 12
+#| fig-height: 5
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#f1eee7",
+          colour = "#b9b7af", linewidth = 0.22) +
+  geom_sf(data = kingdom_points, aes(colour = brand_group),
+          size = 0.30, alpha = 0.80) +
+  facet_wrap(vars(brand_group), nrow = 1, drop = FALSE) +
+  scale_colour_manual(values = brand_colours[kingdoms]) +
+  konbini_map_theme +
+  theme(strip.text = element_text(family = plot_body_font, face = "bold",
+                                  size = 12, colour = "#263e3c"),
+        panel.spacing = grid::unit(8, "mm")) +
+  labs(title = "Three Kingdoms of Tokyo",
+       subtitle = "Same geography · three store concepts · one mapped node per mark",
+       caption = konbini_attribution)
+```
+
+::: {.open-question}
+**Open question.** Are the clusters shared by all three brands, or do some neighbourhoods show a distinctive signature? Visual differences may also reflect unequal counts and mapping completeness.
+:::
+
+## 02 — Regional specialization
+
+A location quotient (LQ) compares a brand's within-ward share with its share across all 23 wards. A value of 1 means typical representation, 1.5 means 50% higher, and 0.5 means half the reference share.
+
+$$LQ_{w,b} = \frac{n_{w,b}/n_w}{n_b/N}$$
+
+The denominator includes all mapped nodes, including Other and Unclassified. We study three major store concepts for now to avoid exaggerating rare-category ratios.
+
+```{r}
+#| label: location-quotient
+kingdom_baseline <- kingdom_counts |>
+  transmute(brand_group = as.character(brand_group),
+            baseline_share = share_of_23_wards)
+
+ward_kingdom_lq <- expand_grid(
+  ward_code = ward_counts$ward_code,
+  brand_group = kingdoms
+) |>
+  left_join(ward_counts |> rename(ward_total = konbini_count), by = "ward_code") |>
+  left_join(
+    ward_brand_composition |>
+      select(ward_code, brand_group, brand_nodes = konbini_count),
+    by = c("ward_code", "brand_group")
+  ) |>
+  left_join(kingdom_baseline, by = "brand_group") |>
+  mutate(
+    brand_nodes = replace_na(brand_nodes, 0L),
+    ward_share = if_else(ward_total > 0L, brand_nodes / ward_total, NA_real_),
+    lq = ward_share / baseline_share
+  )
+
+stopifnot(
+  nrow(ward_kingdom_lq) == 23L * length(kingdoms),
+  sum(ward_kingdom_lq$brand_nodes) == nrow(kingdom_points)
+)
+```
+
+```{r}
+#| label: plot-lq
+#| fig-height: 7
+ggplot(ward_kingdom_lq,
+       aes(x = factor(brand_group, levels = kingdoms),
+           y = factor(ward_name, levels = rev(ward_counts$ward_name)),
+           fill = lq)) +
+  geom_tile(colour = "white", linewidth = 0.6) +
+  geom_text(aes(label = if_else(is.na(lq), "—", sprintf("%.2f", lq)),
+                colour = abs(lq - 1) > 0.65),
+            family = plot_body_font, size = 3) +
+  scale_colour_manual(values = c("FALSE" = "#263e3c", "TRUE" = "#263e3c"),
+                      guide = "none", na.value = "#263e3c") +
+  scale_fill_gradient2(low = "#89aabd", mid = "#f8f5ed",
+                       high = "#d5a477", midpoint = 1,
+                       na.value = "#e6e6e6", name = "LQ") +
+  konbini_chart_theme +
+  theme(panel.grid = element_blank(), legend.position = "bottom") +
+  labs(title = "Relative presence",
+       subtitle = "Location quotient · 1 = typical presence across the 23 wards",
+       x = NULL, y = NULL)
+```
+
+### Where each kingdom is especially represented
+
+::: {.konbini-gt}
+```{r}
+#| label: table-lq
+ward_kingdom_lq |>
+  filter(!is.na(lq)) |>
+  group_by(brand_group) |>
+  arrange(desc(lq), ward_code, .by_group = TRUE) |>
+  slice_head(n = 5) |>
+  ungroup() |>
+  mutate(brand_group = factor(brand_group, levels = kingdoms)) |>
+  arrange(brand_group, desc(lq)) |>
+  select(brand_group, ward_name, brand_nodes, ward_share, baseline_share, lq) |>
+  gt::gt(groupname_col = "brand_group") |>
+  gt::tab_header(title = "Strongholds", subtitle = "Five highest LQs per store concept") |>
+  gt::cols_label(ward_name = "Ward", brand_nodes = "Nodes",
+                 ward_share = "Ward share", baseline_share = "Tokyo share", lq = "LQ") |>
+  gt::fmt_integer(columns = brand_nodes) |>
+  gt::fmt_percent(columns = c(ward_share, baseline_share), decimals = 1) |>
+  gt::fmt_number(columns = lq, decimals = 2) |>
+  gt::tab_options(table.font.names = table_font, table.background.color = table_paper,
+                  table.font.color = table_ink, column_labels.background.color = table_header,
+                  table.font.size = gt::px(13), heading.align = "left")
+```
+:::
+
+## 03 — Density is not abundance
+
+Normalize by the area of the dissolved N03 ward polygons. This is mapped nodes per square kilometre of administrative polygon area, not population-based access.
+
+```{r}
+#| label: ward-density
+ward_area <- tokyo_23 |>
+  mutate(area_km2 = as.numeric(st_area(geometry)) / 1e6) |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  select(ward_code, area_km2)
+
+stopifnot(all(ward_area$area_km2 > 0))
+
+ward_density <- ward_counts |>
+  left_join(ward_area, by = "ward_code") |>
+  mutate(nodes_per_km2 = konbini_count / area_km2)
+
+ward_density_map <- tokyo_23 |>
+  left_join(ward_density |> select(ward_code, nodes_per_km2), by = "ward_code")
+
+ggplot(ward_density_map) +
+  geom_sf(aes(fill = nodes_per_km2), colour = "white", linewidth = 0.35) +
+  scale_fill_gradient(low = "#f1eee7", high = "#284b63",
+                      name = "Nodes / km²") +
+  konbini_map_theme +
+  theme(legend.position = "right") +
+  labs(title = "The compact city",
+       subtitle = "Mapped convenience nodes per km² of ward polygon area",
+       caption = konbini_attribution)
+```
+
+```{r}
+#| label: density-comparison
+ward_density |>
+  arrange(desc(nodes_per_km2)) |>
+  select(ward_name, konbini_count, area_km2, nodes_per_km2) |>
+  mutate(across(c(area_km2, nodes_per_km2), ~ round(.x, 1))) |>
+  knitr::kable(col.names = c("Ward", "Nodes", "Area (km²)", "Nodes / km²"),
+               format.args = list(big.mark = ","))
+```
+
+## 04 — Diversity of store concepts
+
+Count distinct classified concepts, then compute Shannon entropy using the observed classified-node shares. Exponentiating entropy gives the effective number of equally common concepts. For instance, two equally frequent concepts give an effective diversity of two.
+
+Unclassified nodes are excluded from the entropy denominator; separately report classified coverage so missing classifications remain visible. This does not measure diversity of products or ownership.
+
+```{r}
+#| label: diversity
+ward_diversity <- ward_brand_composition |>
+  filter(brand_group != "Unclassified") |>
+  group_by(ward_code) |>
+  mutate(p = konbini_count / sum(konbini_count)) |>
+  summarise(
+    classified_nodes = sum(konbini_count),
+    concepts = n(),
+    shannon = -sum(p * log(p)),
+    effective_concepts = exp(shannon),
+    .groups = "drop"
+  ) |>
+  right_join(ward_counts, by = "ward_code") |>
+  mutate(
+    classified_nodes = replace_na(classified_nodes, 0L),
+    concepts = replace_na(concepts, 0L),
+    classified_coverage = if_else(konbini_count > 0L,
+                                  classified_nodes / konbini_count, NA_real_)
+  )
+
+ward_diversity |>
+  arrange(desc(effective_concepts)) |>
+  select(ward_name, concepts, effective_concepts, classified_coverage) |>
+  mutate(effective_concepts = round(effective_concepts, 2),
+         classified_coverage = scales::percent(classified_coverage, accuracy = 0.1)) |>
+  knitr::kable(col.names = c("Ward", "Classified concepts", "Effective concepts", "Classified coverage"))
+```
+
+```{r}
+#| label: plot-diversity
+#| fig-height: 8
+ggplot(ward_diversity,
+       aes(x = effective_concepts, y = reorder(ward_name, effective_concepts))) +
+  geom_col(fill = "#839d91", na.rm = TRUE) +
+  konbini_chart_theme +
+  labs(title = "Many ways to be convenient",
+       subtitle = "Effective number of classified store concepts",
+       x = "Effective concepts (exp Shannon entropy)", y = NULL)
+```
+
+## 05 — Discovery log
+
+::: {.observation}
+**Observation.** Record which spatial patterns, specializations and density rankings surprise you after rendering. Compare with notebook 01 before interpreting.
+:::
+
+::: {.open-question}
+**Next investigations.** Kernel density, local hexagonal dominance, railway proximity, and rare concepts. These are intentionally deferred: decide which questions warrant deeper work after inspecting the portraits.
+:::
+
+## Sources and reproducibility
+
+- [OpenStreetMap contributors · ODbL 1.0](https://www.openstreetmap.org/copyright); cached Geofabrik Kanto extract, script 11.
+- [MLIT N03 · 2026-01-01 · CC BY 4.0](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2026.html); script 12b.
+- [Notebook 01](01_tokyo_23_wards.html) and [data lineage](data-lineage.html) describe the preparation and limitations. The notebook 01 link assumes it has been rendered alongside this document.
+
+```{r}
+#| label: session-info
+sessionInfo()
+sf::sf_extSoftVersion()
+```
