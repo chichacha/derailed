@@ -1,12 +1,12 @@
 # Mountains Made of People / 人がつくる山脈
 # DERAILED. — A little expedition into human geography.
 #
-# Open in RStudio with the repository root as your working directory.
+# Open in Positron (or RStudio) with the repository root as your working directory.
 # Run each numbered section in order (Ctrl/Cmd + Enter).
 # The first trip is deliberately small: Japan at resolution 6.
 #
 # First time only:
-# install.packages(c("tidyverse", "sf", "h3jsr", "jsonlite"))
+# install.packages(c("tidyverse", "sf", "h3jsr", "DBI", "RSQLite", "jsonlite"))
 #
 # Prefer the terminal? The original batch workflow still works:
 # Rscript experiments/mountains-made-of-people/scripts/prepare_population.R /path/to/japan.gpkg
@@ -17,12 +17,15 @@
 library(tidyverse)
 library(sf)
 library(h3jsr)
+library(DBI)
+library(RSQLite)
 
 # Edit these settings before setting off.
-# Leave the path blank to choose the extracted .gpkg interactively.
-input_file <- ""
+# Raw ingredients live in the shared, Git-ignored data/raw pantry.
+# Edit the filename for a new release, or leave blank to choose a file.
+input_file <- "data/raw/kontur/kontur_population_JP_20261201.gpkg"
 output_dir <- "experiments/mountains-made-of-people/data"
-layer_name <- NULL  # NULL means use the first layer
+layer_name <- "population"  # confirmed in scratch.R
 
 # Start small. You can return to Step 05 and change these two settings
 # without reading the original GeoPackage again.
@@ -33,7 +36,7 @@ resolutions_to_make <- 6L
 # regions_to_make <- c("japan", "kanto", "kansai")
 # resolutions_to_make <- 6:8
 
-# Command-line compatibility (optional; ignore this in RStudio).
+# Command-line compatibility (optional; ignore this in Positron).
 if (!interactive()) {
   args <- commandArgs(trailingOnly = TRUE)
   if (length(args) < 1L) stop("Please supply the extracted Japan GeoPackage.")
@@ -53,43 +56,51 @@ dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
 # 02 | Meet the inhabitants -----------------------------------------------
 
-# Before transforming anything, let's see what Kontur actually gave us.
-layers <- st_layers(input_file)
-print(layers)
+# Field note from scratch.R: the 2026-12-01 GeoPackage declares a GEOMETRY
+# column, but sf::st_read() failed to recognise it in our environment.
+# RSQLite could read the attributes directly. H3 already encodes the
+# geography, so we don't need to carry that mysterious BLOB around.
+# The exact cause of the sf error is still unknown.
 
-if (is.null(layer_name)) layer_name <- layers$name[1]
-population_raw <- st_read(input_file, layer = layer_name, quiet = TRUE)
+# Open the original ingredients in read-only mode. Always close the
+# connection, even if a table or column check fails.
+read_population <- function(path, table = "population") {
+  con <- dbConnect(RSQLite::SQLite(), dbname = path,
+                   flags = RSQLite::SQLITE_RO)
+  on.exit(dbDisconnect(con), add = TRUE)
 
-glimpse(population_raw)
-print(names(population_raw))
-
-# H3 already tells us where each cell is. We don't need to carry all
-# those polygon coordinates around to make our little mountains.
-population_attributes <- population_raw %>%
-  st_drop_geometry() %>%
-  as_tibble()
-
-# Optional: reclaim memory once you've inspected the original polygons.
-# rm(population_raw); gc()
-
-# A small helper in case Kontur changes its column names in a future release.
-find_column <- function(candidates, available) {
-  found <- match(tolower(candidates), tolower(available))
-  found <- found[!is.na(found)]
-  if (!length(found)) {
-    stop("Expected one of: ", paste(candidates, collapse = ", "),
-         ". Available: ", paste(available, collapse = ", "))
+  if (!dbExistsTable(con, table)) {
+    stop("Table not found: ", table,
+         ". Available tables: ", paste(dbListTables(con), collapse = ", "))
   }
-  available[found[1]]
+
+  fields <- dbListFields(con, table)
+  message("Source columns: ", paste(fields, collapse = ", "))
+  if (!all(c("h3", "population") %in% fields)) {
+    stop("Expected h3 and population in the selected table.")
+  }
+
+  # Quote the table name so a different release can be selected safely.
+  sql <- paste("SELECT h3, population FROM", dbQuoteIdentifier(con, table))
+  dbGetQuery(con, sql) %>%
+    as_tibble()
 }
 
-h3_col <- find_column(c("h3", "h3_id", "h3_index", "h3index"), names(population_attributes))
-pop_col <- find_column(c("population", "pop"), names(population_attributes))
+# Travel light: retrieve only the two columns we actually need.
+population_raw <- read_population(input_file, layer_name)
+glimpse(population_raw)
 
-population_r8 <- population_attributes %>%
+# Known source snapshot: 294,576 records, as seen in scratch.R.
+# Don't hard-code the count as a rule; a future release may differ.
+if (basename(input_file) == "kontur_population_JP_20261201.gpkg" &&
+    nrow(population_raw) != 294576L) {
+  warning("Record count differs from the snapshot inspected in scratch.R.")
+}
+
+population_r8 <- population_raw %>%
   transmute(
-    h3 = str_to_lower(as.character(.data[[h3_col]])),
-    population = as.numeric(as.character(.data[[pop_col]]))
+    h3 = str_to_lower(as.character(h3)),
+    population = as.numeric(population)
   )
 
 glimpse(population_r8)
@@ -179,7 +190,8 @@ region_profile <- imap_dfr(regions, function(cells, region) {
 print(region_profile)
 
 # The first sculpture uses the choices from Step 01.
-# For your next expedition, edit and run these lines, then Steps 06–09:
+# For your next expedition, edit and run these lines, then rerun
+# the rest of Step 05 (export_plan) and Steps 06–09.
 # regions_to_make <- "kanto"
 # resolutions_to_make <- 8L
 
