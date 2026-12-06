@@ -522,6 +522,160 @@ ggplot() +
        fill = NULL, caption = konbini_attribution)
 ```
 
+### Interactive borderlands
+
+Explore the same computed territories with zoom, pan and hover labels. Click a cell for the original mapped node identifiers, store names and links to OpenStreetMap. The default map starts around the selected ward, but contains the full Tokyo partition. The basemap is optional and requires an internet connection; the territory overlay itself uses local data.
+
+Run this once manually if Leaflet is not installed:
+
+```{r}
+#| label: install-leaflet
+#| eval: false
+install.packages("leaflet")
+```
+
+```{r}
+#| label: interactive-territory-data
+
+# Join original source names onto the node-to-site bridge.
+# A site can represent multiple observations at identical coordinates.
+# Keep every node ID and every available name, rather than choosing one.
+node_names <- konbini_projected |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  transmute(
+    osm_node_id,
+    store_name = na_if(str_trim(as.character(name)), ""),
+    english_name = na_if(str_trim(as.character(name_en)), "")
+  )
+
+site_details <- site_node_bridge |>
+  select(site_id, osm_node_id) |>
+  left_join(node_names, by = "osm_node_id") |>
+  arrange(site_id, osm_node_id) |>
+  mutate(
+    display_name = coalesce(store_name, english_name, "Unnamed mapped node"),
+    # OSM tags are external text. Escape them before inserting into HTML.
+    safe_name = htmltools::htmlEscape(display_name),
+    safe_english = htmltools::htmlEscape(coalesce(english_name, "")),
+    node_link = paste0(
+      '<a href="https://www.openstreetmap.org/node/',
+      htmltools::htmlEscape(osm_node_id, attribute = TRUE),
+      '" target="_blank" rel="noopener noreferrer">OSM node ',
+      htmltools::htmlEscape(osm_node_id), '</a>'
+    ),
+    node_detail = paste0(
+      safe_name,
+      if_else(!is.na(english_name) & english_name != display_name,
+              paste0(" (", safe_english, ")"), ""),
+      " · ", node_link
+    )
+  ) |>
+  group_by(site_id) |>
+  summarise(
+    observed_names = paste(unique(display_name), collapse = " / "),
+    node_details = paste(node_detail, collapse = "<br>"),
+    .groups = "drop"
+  )
+
+interactive_territories <- territories |>
+  left_join(site_details, by = "site_id") |>
+  mutate(
+    fill_colour = unname(territory_colours[as.character(territory_brand)]),
+    area_label = scales::label_comma(accuracy = 1)(area_km2 * 1e6),
+    hover_label = paste0(observed_names, " · ", site_brand,
+                         " · ", area_label, " m²"),
+    popup_html = paste0(
+      "<strong>", htmltools::htmlEscape(site_brand), "</strong><br>",
+      node_details, "<hr>",
+      "Clipped territory: ", area_label, " m²<br>",
+      "Mapped nodes at site: ", mapped_nodes, "<br>",
+      "Site inside/on study boundary: ", if_else(inside_study, "Yes", "No"),
+      "<br><small>Nearest-site geometry, not a commercial catchment.</small>"
+    )
+  ) |>
+  st_transform(4326)
+
+stopifnot(
+  nrow(interactive_territories) == nrow(territories),
+  !anyDuplicated(interactive_territories$site_id),
+  !anyNA(interactive_territories$observed_names),
+  !anyNA(interactive_territories$fill_colour)
+)
+```
+
+```{r}
+#| label: interactive-borderlands
+#| fig-width: 9
+#| fig-height: 7
+
+if (!requireNamespace("leaflet", quietly = TRUE)) {
+  message("Install leaflet using the manual chunk above to enable the interactive map.")
+} else {
+  ward_wgs84 <- st_transform(zoom_geometry, 4326)
+  zoom_window <- st_as_sfc(st_bbox(c(
+    xmin = zoom_x[1], ymin = zoom_y[1],
+    xmax = zoom_x[2], ymax = zoom_y[2]
+  ), crs = st_crs(tokyo_23))) |>
+    st_transform(4326) |>
+    st_bbox()
+
+  leaflet::leaflet(
+    interactive_territories,
+    height = 650,
+    options = leaflet::leafletOptions(preferCanvas = TRUE)
+  ) |>
+    leaflet::addProviderTiles(
+      leaflet::providers$CartoDB.Positron,
+      group = "Street context"
+    ) |>
+    leaflet::addPolygons(
+      layerId = ~as.character(site_id),
+      group = "Territories",
+      fillColor = ~fill_colour,
+      fillOpacity = 0.78,
+      color = "#ffffff",
+      weight = 0.7,
+      opacity = 1,
+      label = ~as.character(hover_label),
+      popup = ~popup_html,
+      highlightOptions = leaflet::highlightOptions(
+        color = "#263e3c", weight = 2, fillOpacity = 0.95,
+        bringToFront = TRUE
+      )
+    ) |>
+    leaflet::addPolygons(
+      data = ward_wgs84,
+      group = "Selected ward",
+      fill = FALSE, color = "#263e3c", weight = 2,
+      options = leaflet::pathOptions(interactive = FALSE)
+    ) |>
+    leaflet::addLegend(
+      position = "bottomright",
+      colors = unname(territory_colours),
+      labels = names(territory_colours),
+      title = "Store concept", opacity = 0.85
+    ) |>
+    leaflet::addLayersControl(
+      overlayGroups = c("Street context", "Territories", "Selected ward"),
+      options = leaflet::layersControlOptions(collapsed = FALSE)
+    ) |>
+    leaflet::hideGroup("Street context") |>
+    leaflet::addControl(
+      html = htmltools::htmlEscape(konbini_attribution),
+      position = "bottomleft"
+    ) |>
+    leaflet::fitBounds(
+      lng1 = unname(zoom_window["xmin"]),
+      lat1 = unname(zoom_window["ymin"]),
+      lng2 = unname(zoom_window["xmax"]),
+      lat2 = unname(zoom_window["ymax"])
+    )
+}
+```
+
+Hover labels report the source-recorded name, not a verified current trading name. If a name is missing, the label says so. Click the cell to inspect all contributing nodes at a shared coordinate. Area refers to the entire territory clipped to the 23 wards, not merely its visible part within the zoom window.
+
 ## 07 — The isolated outposts
 
 Which sites have the largest clipped territories? This is an exploratory shortlist, not a ranking of inconvenient residential areas. Large cells may include industrial land, parks or airport grounds; clipping also affects their measured area.
