@@ -1,0 +1,628 @@
+---
+title: "KONBINI — コンビニ領土"
+subtitle: "The Territories · Research notebook 04"
+format:
+  html:
+    fig-width: 9
+    fig-height: 7
+knitr:
+  opts_chunk:
+    dev: ragg_png
+---
+
+## Research question
+
+If every location in Tokyo were assigned to its closest mapped convenience store, what invisible territories would emerge?
+
+Notebook 03 sampled the distance to convenience on a regular lattice. Here we construct a continuous geometric partition. Each cell contains the locations for which its generating site is a nearest site, using straight-line distance in projected metres. Points on shared edges can be equally close to two sites.
+
+A territory here is a geometric object, not a commercial catchment, franchise boundary, walking service area or measure of customer demand.
+
+## 00 — The pantry
+
+Reuse the source snapshots, ward definitions, projected coordinates and design vocabulary of the previous research. The [shared preparation script](research-pantry.R) runs sequentially. No preceding notebook needs to be rendered first.
+
+```{r}
+#| label: setup
+library(tidyverse)
+library(sf)
+library(fs)
+library(here)
+here::i_am("research/konbini/04_voronoi_territories.qmd")
+source(here("research", "konbini", "research-pantry.R"), local = TRUE)
+```
+
+```{r}
+#| label: provenance
+research_inputs |>
+  mutate(file = fs::path_rel(file, start = here())) |>
+  knitr::kable(col.names = c("Asset", "Local file", "MD5"))
+
+stopifnot(
+  st_crs(konbini_projected) == st_crs(tokyo_23),
+  !st_is_longlat(konbini_projected),
+  st_crs(konbini_projected)$epsg == 32654
+)
+
+study_mask <- st_union(st_geometry(tokyo_23))
+stopifnot(all(st_is_valid(study_mask)), !any(st_is_empty(study_mask)))
+study_area_km2 <- sum(as.numeric(st_area(study_mask))) / 1e6
+```
+
+## 01 — Geometry school: from points to territories
+
+Start with just five imaginary stores. No Tokyo data is involved in this example.
+
+```{r}
+#| label: toy-sites
+toy_sites <- tibble(
+  site = LETTERS[1:5],
+  x = c(1.5, 5.2, 8.5, 3.0, 7.3),
+  y = c(2.1, 1.8, 3.1, 7.5, 7.9)
+) |>
+  st_as_sf(coords = c("x", "y"))
+
+toy_frame <- st_as_sfc(st_bbox(c(xmin = 0, ymin = 0, xmax = 10, ymax = 10)))
+
+ggplot() +
+  geom_sf(data = toy_frame, fill = "#f8f5ed", colour = "#b9b7af") +
+  geom_sf(data = toy_sites, colour = "#284b63", size = 3) +
+  geom_sf_text(data = toy_sites, aes(label = site),
+               family = plot_body_font, nudge_y = 0.45) +
+  konbini_map_theme +
+  labs(title = "Five little kingdoms", subtitle = "Five fictional generating sites")
+```
+
+### What does Voronoi do?
+
+Imagine each point expanding a circular wave at the same speed. The places where neighbouring waves meet form boundaries. The resulting polygons partition space by nearest point.
+
+```{r}
+#| label: toy-voronoi
+toy_geometry <- st_voronoi(st_union(st_geometry(toy_sites)),
+                            envelope = toy_frame) |>
+  st_collection_extract("POLYGON") |>
+  st_cast("POLYGON")
+
+toy_matches <- st_intersects(toy_geometry, toy_sites)
+stopifnot(
+  length(toy_geometry) == nrow(toy_sites),
+  all(lengths(toy_matches) == 1L),
+  !anyDuplicated(unlist(toy_matches, use.names = FALSE))
+)
+
+toy_cells <- st_sf(
+  site = toy_sites$site[unlist(toy_matches, use.names = FALSE)],
+  geometry = toy_geometry
+) |>
+  st_intersection(toy_frame)
+
+toy_colours <- c(A = "#597e91", B = "#c4a16d", C = "#839d91",
+                 D = "#b77f70", E = "#a0ac83")
+
+ggplot() +
+  geom_sf(data = toy_cells, aes(fill = site), colour = "white",
+          linewidth = 0.6) +
+  geom_sf(data = toy_sites, colour = "#263e3c", size = 3) +
+  geom_sf_text(data = toy_sites, aes(label = site),
+               family = plot_body_font, nudge_y = 0.45) +
+  scale_fill_manual(values = toy_colours) +
+  konbini_map_theme +
+  labs(title = "The invisible borders",
+       subtitle = "A toy Voronoi partition clipped to a square")
+```
+
+::: {.observation}
+**Geometry lesson.** Voronoi creates one cell per distinct generating location. It does not know about wards, roads, rivers, brand names or the number of customers.
+:::
+
+## 02 — Establish the generating sites
+
+Use the entire projected Kanto inventory, rather than just the stores assigned to the 23 wards. A store outside Tokyo can be the closest store to a location inside Tokyo.
+
+Multiple mapped nodes may share an identical coordinate. We group only exact coordinate matches into a single geometric site and retain the node-to-site relationship. This is not physical-store deduplication.
+
+```{r}
+#| label: prepare-sites
+store_xy <- st_coordinates(konbini_projected)
+
+stopifnot(
+  all(st_geometry_type(konbini_projected) == "POINT"),
+  nrow(store_xy) == nrow(konbini_projected),
+  all(is.finite(store_xy[, 1:2]))
+)
+
+site_observations <- konbini_projected |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  transmute(
+    osm_node_id,
+    brand_group = coalesce(na_if(str_trim(brand_group), ""), "Unclassified"),
+    easting = store_xy[, 1],
+    northing = store_xy[, 2]
+  )
+
+site_table <- site_observations |>
+  group_by(easting, northing) |>
+  summarise(
+    mapped_nodes = n(),
+    # Conflicting classifications at one location are not resolved arbitrarily.
+    site_brand = if (n_distinct(brand_group) == 1L) first(brand_group) else "Mixed",
+    .groups = "drop"
+  ) |>
+  arrange(easting, northing) |>
+  mutate(site_id = row_number())
+
+# Keep all original identifiers for audit, not just a representative node.
+site_node_bridge <- site_observations |>
+  left_join(site_table |> select(easting, northing, site_id),
+            by = c("easting", "northing"))
+
+stopifnot(
+  nrow(site_table) >= 3L,
+  !anyDuplicated(site_table[c("easting", "northing")]),
+  !anyDuplicated(site_table$site_id),
+  nrow(site_node_bridge) == nrow(konbini_projected),
+  !anyNA(site_node_bridge$site_id),
+  sum(site_table$mapped_nodes) == nrow(konbini_projected)
+)
+
+sites <- st_as_sf(site_table, coords = c("easting", "northing"),
+                  crs = st_crs(konbini_projected), remove = FALSE)
+
+# Includes sites on the study boundary; strictly outside is a separate flag.
+sites$inside_study <- lengths(st_intersects(sites, study_mask)) > 0L
+
+tibble(
+  measure = c("Mapped candidate nodes", "Distinct generating sites",
+              "Sites with multiple nodes", "Mixed-concept sites",
+              "Sites inside or on study boundary"),
+  value = c(nrow(site_node_bridge), nrow(sites),
+            sum(sites$mapped_nodes > 1L), sum(sites$site_brand == "Mixed"),
+            sum(sites$inside_study))
+) |>
+  knitr::kable(col.names = c("Measure", "Count"),
+               format.args = list(big.mark = ","))
+```
+
+## 03 — The tessellation
+
+GEOS constructs one Voronoi diagram from all generating points. The rectangular envelope covers the study area; GEOS can extend the diagram further to cover the input points.
+
+The order of the resulting polygons is not guaranteed to match the order of the input sites. Establish each polygon's generating site using a spatial relationship before clipping.
+
+```{r}
+#| label: build-voronoi
+voronoi_envelope <- st_as_sfc(st_bbox(study_mask))
+
+voronoi_geometry <- st_voronoi(
+  st_union(st_geometry(sites)),
+  envelope = voronoi_envelope
+) |>
+  st_collection_extract("POLYGON") |>
+  st_cast("POLYGON")
+
+cell_hits <- st_intersects(voronoi_geometry, sites)
+
+stopifnot(
+  "One Voronoi polygon per distinct generating site" =
+    length(voronoi_geometry) == nrow(sites),
+  "Each polygon intersects exactly one generating site" =
+    all(lengths(cell_hits) == 1L)
+)
+
+site_rows <- unlist(cell_hits, use.names = FALSE)
+stopifnot(!anyDuplicated(site_rows))
+
+voronoi_all <- st_sf(
+  site_id = sites$site_id[site_rows],
+  geometry = voronoi_geometry
+)
+
+stopifnot(
+  setequal(voronoi_all$site_id, sites$site_id),
+  all(st_is_valid(voronoi_all))
+)
+```
+
+### Clip to Tokyo, not to each ward
+
+We want a single continuous partition across the 23 wards. Internal administrative boundaries do not constrain a territory. Clip to their dissolved union only. Retain positive-area polygon fragments and reunite pieces belonging to the same site.
+
+```{r}
+#| label: clip-territories
+# The un-clipped geometry is used to identify the sites above.
+# Clipped polygons may no longer contain their generating site.
+territory_pieces <- st_intersection(voronoi_all, study_mask)
+territory_pieces <- territory_pieces[
+  !st_is_empty(territory_pieces) &
+    st_dimension(territory_pieces) %in% 2L, ]
+
+territory_pieces <- st_collection_extract(territory_pieces, "POLYGON",
+                                          warn = FALSE)
+
+territories <- territory_pieces |>
+  group_by(site_id) |>
+  summarise(do_union = TRUE, .groups = "drop") |>
+  mutate(area_km2 = as.numeric(st_area(geometry)) / 1e6) |>
+  filter(area_km2 > 0) |>
+  left_join(
+    sites |>
+      st_drop_geometry() |>
+      select(site_id, mapped_nodes, site_brand, inside_study),
+    by = "site_id"
+  )
+
+stopifnot(
+  nrow(territories) > 0,
+  !anyDuplicated(territories$site_id),
+  !anyNA(territories$site_brand),
+  all(st_is_valid(territories)),
+  all(territories$area_km2 > 0)
+)
+```
+
+### Reconcile the partition
+
+A tessellation should cover the study area without meaningful gaps or overlapping interiors. Check the total cell area and the actual dissolved coverage independently, allowing a small numerical tolerance.
+
+```{r}
+#| label: validate-coverage
+territory_union <- st_union(st_geometry(territories))
+summed_area_km2 <- sum(territories$area_km2)
+covered_area_km2 <- sum(as.numeric(st_area(territory_union))) / 1e6
+
+gap_area_km2 <- sum(as.numeric(st_area(
+  st_difference(study_mask, territory_union)
+))) / 1e6
+
+outside_area_km2 <- sum(as.numeric(st_area(
+  st_difference(territory_union, study_mask)
+))) / 1e6
+
+overlap_area_km2 <- max(0, summed_area_km2 - covered_area_km2)
+
+# Relative tolerance of 1 part per million, minimum 1 square metre.
+area_tolerance_km2 <- max(1e-6, study_area_km2 * 1e-6)
+
+stopifnot(
+  "Partition area reconciles to the study area" =
+    abs(summed_area_km2 - study_area_km2) <= area_tolerance_km2,
+  "No material gaps in partition" = gap_area_km2 <= area_tolerance_km2,
+  "No material territory outside the mask" = outside_area_km2 <= area_tolerance_km2,
+  "No material overlap between cells" = overlap_area_km2 <= area_tolerance_km2
+)
+
+tibble(
+  measure = c("Study area (km²)", "Summed territory area (km²)",
+              "Dissolved coverage (km²)", "Gap (m²)", "Outside (m²)",
+              "Overlap (m²)"),
+  value = c(study_area_km2, summed_area_km2, covered_area_km2,
+            gap_area_km2 * 1e6, outside_area_km2 * 1e6,
+            overlap_area_km2 * 1e6)
+) |>
+  knitr::kable(digits = 4)
+```
+
+## 04 — The mosaic of convenience
+
+First look at the geometry without assigning commercial meaning. Small cells occur where sites are close to one another; larger clipped cells represent more extensive nearest-site regions. The shapes are determined by the relative positions of all the mapped sites.
+
+```{r}
+#| label: plot-neutral-mosaic
+ggplot() +
+  geom_sf(data = territories, fill = "#e4e8e3", colour = "#597e91",
+          linewidth = 0.075) +
+  geom_sf(data = tokyo_23, fill = NA, colour = "#263e3c",
+          linewidth = 0.22, alpha = 0.65) +
+  konbini_map_theme +
+  labs(title = "The invisible order of convenience",
+       subtitle = "One clipped Voronoi territory per contributing site",
+       caption = konbini_attribution)
+```
+
+### The size of a territory
+
+The area distribution is likely right-skewed. Use a logarithmic colour scale to make variation among the many small territories visible without letting the largest dominate the palette. Labels remain in square kilometres.
+
+```{r}
+#| label: plot-territory-size
+ggplot(territories) +
+  geom_sf(aes(fill = area_km2), colour = "#ffffff", linewidth = 0.07) +
+  scale_fill_gradientn(
+    colours = c("#d4e1df", "#8fa9ac", "#c4a16d", "#a8541c"),
+    trans = "log10", name = "Territory\n(km², log scale)"
+  ) +
+  konbini_map_theme +
+  theme(legend.position = "right") +
+  labs(title = "The geography of isolation",
+       subtitle = "Clipped territory area · larger areas in warmer tones",
+       caption = konbini_attribution)
+```
+
+```{r}
+#| label: plot-size-distribution
+ggplot(st_drop_geometry(territories), aes(x = area_km2)) +
+  geom_histogram(bins = 45, fill = "#507c83", colour = "white", linewidth = 0.25) +
+  scale_x_log10(labels = scales::label_number()) +
+  konbini_chart_theme +
+  labs(title = "Not all territories are equal",
+       subtitle = "Distribution of clipped area per contributing site",
+       x = "Territory area (km², logarithmic axis)", y = "Sites")
+```
+
+## 05 — Territories of the kingdoms
+
+Every cell belongs to a generating site. Colour it by that site's store concept, using the same five display categories as notebook 01, plus Mixed for conflicting observations at identical coordinates.
+
+This is not a brand-specific Voronoi diagram. All mapped store concepts compete in the same tessellation. A cell is assigned to a brand only through its nearest individual site.
+
+```{r}
+#| label: classify-territories
+territory_order <- c(brand_order, "Mixed")
+territory_colours <- c(brand_colours, "Mixed" = "#9c827e")
+
+territories <- territories |>
+  mutate(
+    territory_brand = case_when(
+      site_brand %in% c("7-Eleven", "FamilyMart", "Lawson",
+                        "Unclassified", "Mixed") ~ site_brand,
+      TRUE ~ "Other"
+    ),
+    territory_brand = factor(territory_brand, levels = territory_order)
+  )
+
+stopifnot(!anyNA(territories$territory_brand))
+```
+
+```{r}
+#| label: plot-brand-territories
+#| fig-height: 8
+ggplot() +
+  geom_sf(data = territories, aes(fill = territory_brand),
+          colour = "#ffffff", linewidth = 0.065) +
+  geom_sf(data = tokyo_23, fill = NA, colour = "#263e3c",
+          linewidth = 0.20, alpha = 0.55) +
+  scale_fill_manual(values = territory_colours) +
+  konbini_map_theme +
+  theme(legend.position = "bottom") +
+  labs(title = "Territories of convenience",
+       subtitle = "The nearest mapped site determines the colour",
+       fill = NULL, caption = konbini_attribution)
+```
+
+### Count share versus territory share
+
+The site denominator includes all sites with positive-area territories inside the study mask, even if their generating point is outside the 23 wards. This makes site count and area share directly comparable on the same set of contributing sites. It is deliberately different from the ward-based node composition in notebook 01.
+
+```{r}
+#| label: territory-shares
+territory_summary <- territories |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  group_by(territory_brand, .drop = FALSE) |>
+  summarise(
+    contributing_sites = n(),
+    area_km2 = sum(area_km2),
+    .groups = "drop"
+  )
+```
+
+```{r}
+#| label: territory-share-metrics
+# Compute medians from individual territories, before aggregating their area.
+territory_medians <- territories |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  group_by(territory_brand) |>
+  summarise(median_cell_m2 = median(area_km2) * 1e6, .groups = "drop")
+
+territory_summary <- territory_summary |>
+  left_join(territory_medians, by = "territory_brand") |>
+  mutate(
+    site_share = contributing_sites / sum(contributing_sites),
+    area_share = area_km2 / sum(area_km2),
+    area_to_site_ratio = if_else(site_share > 0, area_share / site_share, NA_real_)
+  )
+
+stopifnot(
+  sum(territory_summary$contributing_sites) == nrow(territories),
+  abs(sum(territory_summary$site_share) - 1) < 1e-8,
+  abs(sum(territory_summary$area_share) - 1) < 1e-8
+)
+```
+
+```{=html}
+<style>
+.konbini-gt { --konbini-ink:#263e3c; --konbini-muted:#586961; --konbini-panel:#efebe1; --konbini-rule:#d8d1c3; color-scheme:light; color:#263e3c; background:#fff; border:1px solid #d8d1c3; border-radius:.3rem; padding:.65rem; overflow-x:auto; }
+</style>
+```
+
+::: {.konbini-gt}
+```{r}
+#| label: table-territory-shares
+territory_summary |>
+  select(territory_brand, contributing_sites, site_share,
+         area_km2, area_share, median_cell_m2, area_to_site_ratio) |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "The kingdoms and their territories",
+    subtitle = "Contributing-site share versus clipped area share"
+  ) |>
+  gt::cols_label(
+    territory_brand = "Concept", contributing_sites = "Sites",
+    site_share = "Site share", area_km2 = "Area (km²)",
+    area_share = "Area share", median_cell_m2 = "Median cell (m²)",
+    area_to_site_ratio = "Area / site share"
+  ) |>
+  gt::fmt_integer(columns = c(contributing_sites, median_cell_m2)) |>
+  gt::fmt_percent(columns = c(site_share, area_share), decimals = 1) |>
+  gt::fmt_number(columns = c(area_km2, area_to_site_ratio), decimals = 2) |>
+  gt::sub_missing(missing_text = "—") |>
+  gt::tab_options(table.font.names = table_font, table.background.color = table_paper,
+                  table.font.color = table_ink, column_labels.background.color = table_header,
+                  table.font.size = gt::px(12), heading.align = "left")
+```
+:::
+
+```{r}
+#| label: plot-territory-shares
+territory_summary |>
+  select(territory_brand, site_share, area_share) |>
+  pivot_longer(c(site_share, area_share),
+               names_to = "measure", values_to = "share") |>
+  mutate(measure = factor(measure, levels = c("area_share", "site_share"),
+                          labels = c("Territory area", "Contributing sites"))) |>
+  ggplot(aes(x = share, y = measure, fill = territory_brand)) +
+  geom_col(position = position_stack(reverse = TRUE), width = 0.55) +
+  scale_fill_manual(values = territory_colours) +
+  scale_x_continuous(labels = scales::label_percent()) +
+  konbini_chart_theme +
+  theme(legend.position = "bottom", panel.grid.major.y = element_blank()) +
+  labs(title = "A different kind of share",
+       subtitle = "Share of sites compared with share of geometric area",
+       x = NULL, y = NULL, fill = NULL)
+```
+
+An area-to-site-share ratio above 1 indicates that the mean clipped area per contributing site is greater than the overall mean. This is not revenue share or territorial ownership.
+
+## 06 — A closer look
+
+Zoom to a ward, retaining the same full-region partition. Recomputing the diagram using only points inside the zoom window would create misleading edge territories.
+
+```{r}
+#| label: zoom-settings
+zoom_ward <- "新宿区"
+zoom_padding_m <- 500
+
+zoom_geometry <- tokyo_23 |> filter(ward_name == zoom_ward)
+stopifnot(nrow(zoom_geometry) == 1L)
+zoom_bbox <- st_bbox(zoom_geometry)
+
+zoom_x <- unname(c(zoom_bbox["xmin"] - zoom_padding_m,
+                   zoom_bbox["xmax"] + zoom_padding_m))
+zoom_y <- unname(c(zoom_bbox["ymin"] - zoom_padding_m,
+                   zoom_bbox["ymax"] + zoom_padding_m))
+```
+
+```{r}
+#| label: plot-zoom
+ggplot() +
+  geom_sf(data = territories, aes(fill = territory_brand),
+          colour = "white", linewidth = 0.25, alpha = 0.78) +
+  geom_sf(data = sites, colour = "#263e3c", size = 0.55) +
+  geom_sf(data = zoom_geometry, fill = NA, colour = "#263e3c",
+          linewidth = 0.4) +
+  scale_fill_manual(values = territory_colours) +
+  coord_sf(xlim = zoom_x, ylim = zoom_y, expand = FALSE) +
+  konbini_map_theme +
+  theme(legend.position = "bottom") +
+  labs(title = paste("Borderlands ·", zoom_ward),
+       subtitle = "Cell boundaries and their generating sites",
+       fill = NULL, caption = konbini_attribution)
+```
+
+## 07 — The isolated outposts
+
+Which sites have the largest clipped territories? This is an exploratory shortlist, not a ranking of inconvenient residential areas. Large cells may include industrial land, parks or airport grounds; clipping also affects their measured area.
+
+```{r}
+#| label: outpost-shortlist
+site_lonlat <- st_coordinates(st_transform(sites, 4326))
+
+site_locations <- sites |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  transmute(
+    site_id,
+    lon = site_lonlat[, 1],
+    lat = site_lonlat[, 2],
+    osm_url = sprintf(
+      "https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=16/%.6f/%.6f",
+      lat, lon, lat, lon
+    )
+  )
+
+outpost_shortlist <- territories |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  left_join(site_locations, by = "site_id") |>
+  arrange(desc(area_km2), site_id) |>
+  slice_head(n = 10)
+
+outpost_shortlist |>
+  select(site_id, site_brand, area_km2, inside_study, lon, lat) |>
+  mutate(area_km2 = round(area_km2, 3),
+         lon = round(lon, 5), lat = round(lat, 5)) |>
+  knitr::kable(col.names = c("Site", "Store concept", "Area (km²)",
+                             "Inside study", "Longitude", "Latitude"))
+```
+
+```{r}
+#| label: plot-outposts
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#f1eee7", colour = "#b9b7af",
+          linewidth = 0.25) +
+  geom_sf(data = territories |> filter(site_id %in% outpost_shortlist$site_id),
+          fill = "#c4a16d", colour = "#a8541c", linewidth = 0.3, alpha = 0.75) +
+  geom_sf(data = sites |> filter(site_id %in% outpost_shortlist$site_id),
+          colour = "#a8541c", size = 1.5) +
+  konbini_map_theme +
+  labs(title = "The isolated outposts",
+       subtitle = "Ten largest clipped territories and their generating sites",
+       caption = konbini_attribution)
+```
+
+### Across the border
+
+Quantify the influence of generating sites strictly outside the study mask. These sites would have been excluded if we had built the partition solely from ward-assigned points.
+
+```{r}
+#| label: cross-border
+external_territories <- territories |> filter(!inside_study)
+
+tibble(
+  external_contributing_sites = nrow(external_territories),
+  external_area_km2 = sum(external_territories$area_km2),
+  share_of_study_area = scales::percent(
+    sum(external_territories$area_km2) / study_area_km2, accuracy = 0.01
+  )
+) |>
+  knitr::kable()
+
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#f1eee7", colour = "#b9b7af",
+          linewidth = 0.25) +
+  geom_sf(data = external_territories, fill = "#b77f70",
+          colour = "#ffffff", linewidth = 0.1) +
+  konbini_map_theme +
+  labs(title = "Beyond the administrative border",
+       subtitle = "Areas whose nearest generating site lies outside the 23 wards",
+       caption = konbini_attribution)
+```
+
+## 08 — Discovery log
+
+::: {.open-question}
+**Open questions.** How different are the three kingdoms' territory-size distributions? Are brand boundaries near stations more intricate than in residential neighbourhoods? Which results change with a different geographic mask or with additional polygon-mapped stores? How would road-network distance alter the partition?
+:::
+
+### A future artwork
+
+The mosaic, brand territories and ward close-ups are potential visual studies for DERAILED. Preserve the geometry separately from display choices when we later prepare publication assets. An individual territory, a brand's union of cells and a Voronoi diagram constructed for a single brand answer three different questions.
+
+This notebook keeps the derived site, bridge, territory and summary objects in memory. No new data exports or artwork are produced automatically.
+
+## Sources and reproducibility
+
+- [OpenStreetMap contributors · ODbL 1.0](https://www.openstreetmap.org/copyright); cached Kanto extract, script 11.
+- [MLIT N03 · 2026-01-01 · CC BY 4.0](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2026.html); script 12b.
+- Method builds on script 13, but uses the full Kanto candidate inventory and the Tokyo 23-ward study mask.
+- Coordinates and areas use WGS 84 / UTM zone 54N (EPSG:32654). Planar straight-line distances are approximations, not travel distances.
+- Point-only OSM extraction omits stores mapped only as areas. Mapping completeness and snapshot age may influence the partition. Sites outside the Kanto extract are not considered.
+
+```{r}
+#| label: session-info
+sessionInfo()
+sf::sf_extSoftVersion()
+```
