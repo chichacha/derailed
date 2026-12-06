@@ -8,9 +8,9 @@ From the repository root, run `python -m http.server 8000` and open http://local
 
 ## Real data
 
-1. Download the Japan GeoPackage from [Kontur Population on HDX](https://data.humdata.org/dataset/kontur-population-japan) and decompress it if necessary. Keep the raw GeoPackage outside the repo.
-2. Install R packages: `install.packages(c("tidyverse", "sf", "h3jsr", "jsonlite"))`.
-3. In RStudio, use the repository root as your working directory and open `scripts/prepare_population.R` (inside this exhibit). Run the nine numbered sections in order. Set `input_file` to your extracted GeoPackage or leave it blank to choose the file interactively.
+1. Download the Japan GeoPackage from [Kontur Population on HDX](https://data.humdata.org/dataset/kontur-population-japan) and decompress it if necessary. Place the raw GeoPackage in the shared repository-root `data/raw/kontur/` directory. The root `.gitignore` already excludes `data/raw/`. The current default file is `kontur_population_JP_20261201.gpkg`.
+2. Install R packages: `install.packages(c("tidyverse", "sf", "h3jsr", "DBI", "RSQLite", "jsonlite"))`.
+3. In Positron (or RStudio), use the repository root as your working directory and open `scripts/prepare_population.R` (inside this exhibit). Run the nine numbered sections in order. The default `input_file` points to the inspected December 1 release; adjust it for other releases or leave it blank to choose the file interactively.
 4. The interactive default exports only Japan at resolution 6. Inspect the intermediate tibbles and optional ggplot previews. To explore Kanto at resolution 8 next, set `regions_to_make <- "kanto"` and `resolutions_to_make <- 8L` in Step 05, then rerun Steps 05–09. For all nine assets, use `regions_to_make <- c("japan", "kanto", "kansai")` and `resolutions_to_make <- 6:8`.
 5. Review `export_summary` for cell counts, population totals and JSON file sizes. Reload the exhibit and select the generated geography and resolution. Missing assets fall back to a clearly labelled synthetic preview.
 6. Full Japan resolution 8 can be large: check file size, loading time and mobile GPU memory before publishing. Commit the desired generated JSON assets only; `data/.gitkeep` is an empty placeholder that lets Git track the directory before data is generated.
@@ -21,9 +21,11 @@ The terminal batch workflow remains available and generates all nine assets:
 Rscript experiments/mountains-made-of-people/scripts/prepare_population.R "/path/to/kontur_population_JP.gpkg"
 ```
 
-Optional arguments 2 and 3 specify output directory and GeoPackage layer name respectively.
+Optional arguments 2 and 3 specify output directory and SQLite source table name respectively (default: `population`).
 
 ## Design and semantics
+
+- Source discovery in `scripts/scratch.R` found `fid`, `geom`, `h3` and `population`. The inspected release declares generic geometry in EPSG:3857, but `sf::st_read()` failed in the local environment. The preparation script reads only `h3` and `population` using a read-only RSQLite connection and reconstructs H3 centres. The exact cause of the original geometry error is unconfirmed.
 
 - The source is resolution 8. Coarser cells aggregate using H3 parent IDs; totals are checked before exporting. Regional views use rectangular bounds applied to source-cell centres (not official regional boundaries).
 - The projection is Lambert azimuthal equal-area centred on Japan. Columns are approximate regular hexagonal prisms rather than exact projected H3 boundaries. Unpopulated cells are omitted; no separate coastline is drawn.
