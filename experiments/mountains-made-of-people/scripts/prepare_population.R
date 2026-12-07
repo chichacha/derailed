@@ -30,7 +30,7 @@ layer_name <- "population"  # confirmed in scratch.R
 # Start small. You can return to Step 05 and change these two settings
 # without reading the original GeoPackage again.
 regions_to_make <- "japan"
-resolutions_to_make <- 6L
+resolutions_to_make <- 6:8
 
 # For the whole collection:
 # regions_to_make <- c("japan", "kanto", "kansai")
