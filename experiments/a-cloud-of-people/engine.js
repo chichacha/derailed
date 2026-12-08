@@ -7,7 +7,21 @@ const fmt = new Intl.NumberFormat('en', {maximumFractionDigits: 1});
 const h3 = globalThis.h3, proj4 = globalThis.proj4;
 if (!h3?.cellToBoundary || !proj4) throw new Error('Missing geographic libraries');
 const projection = '+proj=laea +lat_0=37 +lon_0=138 +datum=WGS84 +units=m +no_defs';
-const project = proj4('EPSG:4326', projection);
+// PROJ (R/sf) defaults omitted offsets to zero. Older Proj4js does not
+// do so for LAEA, producing NaN. Keep the source metadata unchanged,
+// but make the mathematically equivalent browser definition explicit.
+const project = proj4('EPSG:4326', projection + ' +x_0=0 +y_0=0');
+
+function projectKm(lon, lat) {
+  const [x,y] = project.forward([lon,lat]);
+  if(!Number.isFinite(x)||!Number.isFinite(y))
+    throw new Error('Non-finite LAEA coordinates for '+lon+', '+lat);
+  return [x/1000,-y/1000];
+}
+
+// Projection centre must map to the origin; fail early and explicitly.
+if(Math.hypot(...projectKm(138,37))>1e-6)
+  throw new Error('LAEA projection origin mismatch');
 const palettes = {
   Starlight: {bg:'#0a1421', stops:['#35566d','#77b5b9','#e3e8da','#f9d28f']},
   Porcelain: {bg:'#f0e9dc', stops:['#a6b9be','#537f9a','#20466c','#122c48']},
@@ -83,8 +97,7 @@ async function getAsset(res) {
 function subset(d,region) {
   const spec=regions[region];
   if(!spec.center) return d.rows.filter(r=>r[3]>0);
-  const [x,y]=project.forward(spec.center);
-  const cx=x/1000,cz=-y/1000;
+  const [cx,cz]=projectKm(...spec.center);
   return d.rows.filter(r=>r[3]>0&&Math.abs(r[1]-cx)<=spec.halfWidth&&Math.abs(r[2]-cz)<=spec.halfHeight);
 }
 
@@ -92,9 +105,13 @@ function subset(d,region) {
 // Triangulate each projected polygon around its centre; sample triangles
 // in proportion to their areas, then use uniform barycentric coordinates.
 function makeSampler(row) {
-  const c=[row[1],row[2]];
+  // Verify the browser CRS agrees with the prepared R/sf coordinates.
+  const [lat,lon]=h3.cellToLatLng(row[0]);
+  const c=projectKm(lon,lat);
+  if(Math.hypot(c[0]-row[1],c[1]-row[2])>.005)
+    throw new Error('Projected centre mismatch for '+row[0]);
   const vertices=h3.cellToBoundary(row[0]).map(([lat,lon])=>{
-    const [x,y]=project.forward([lon,lat]);return [x/1000,-y/1000];
+    return projectKm(lon,lat);
   });
   let total=0;
   const triangles=vertices.map((a,i)=>{
