@@ -6,6 +6,9 @@ format:
     toc: true
     fig-width: 10
     fig-height: 8
+knitr:
+  opts_chunk:
+    dev: ragg_png
 ---
 
 ## 00 — What if Tokyo were made of pentagons?
@@ -20,9 +23,34 @@ Run one chunk at a time in Positron. Change the resolution and see what happens.
 #| label: install-packages
 #| eval: false
 # Run once if needed. A5 1.x uses the permanent A5 cell IDs.
-install.packages(c("a5R", "wk"))
+# Make sure R can find Rust
+Sys.setenv(
+  PATH = paste(
+    path.expand("~/.cargo/bin"),
+    Sys.getenv("PATH"),
+    sep = ":"
+  )
+)
+
+Sys.which(c("rustc", "cargo"))
+
+# Explicitly install from source
+install.packages(
+  "a5R",
+  repos = "https://cloud.r-project.org",
+  type = "source"
+)
 ```
 
+
+```{r}
+systemfonts::system_fonts() |>
+  dplyr::filter(family %in% c(
+    "Noto Sans JP",
+    "Noto Serif JP"
+  )) |>
+  dplyr::distinct(family)
+```
 ```{r}
 #| label: setup
 library(tidyverse)
