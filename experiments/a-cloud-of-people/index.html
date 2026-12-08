@@ -225,6 +225,22 @@
             margin-top: 5px
         }
 
+        .geography-lines {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr minmax(180px, 1.4fr);
+            align-items: center;
+            gap: 10px 20px;
+            padding: 14px 20px;
+            border: 1px solid var(--line);
+            border-top: 0;
+        }
+        .geography-lines label { margin: 4px 0; }
+        .geography-lines p { margin: 4px 0; font-size: 11px; color: var(--muted); line-height: 1.5; }
+        @media(max-width:760px) {
+            .geography-lines { grid-template-columns: 1fr 1fr; }
+            .geography-lines .line-strength { grid-column: 1 / -1; }
+        }
+
         .metrics {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -421,6 +437,14 @@
                         motion is optional.</p>
                 </div>
             </div>
+            <div class="geography-lines">
+                <div><span class="eyebrow">05 / Geographic anchors</span>
+                    <p id="outlineStatus" role="status">Outlines waiting for population view.</p></div>
+                <label class="check"><input type="checkbox" id="showJapanOutline" checked> Japan outline</label>
+                <label class="check"><input type="checkbox" id="showPrefOutline"> Prefecture boundaries</label>
+                <div class="line-strength"><label for="outlineOpacity">Outline opacity <output id="outlineOpacityValue">30%</output></label>
+                    <input id="outlineOpacity" type="range" min="0" max="100" value="30"></div>
+            </div>
             <div class="metrics">
                 <div><span>Estimated population in view</span><strong id="population">—</strong></div>
                 <div><span>Displayed particles</span><strong id="particles">—</strong></div>
@@ -444,7 +468,7 @@
                     with a square-root scale normalized to the current view. The smoothed field is constructed by
                     depositing population mass on a regular grid and applying Gaussian smoothing, with bandwidth equal
                     to 1.5% of the current view span. Its height scale is view-relative. Coastlines, water, land use and
-                    building footprints do not constrain placement.</p>
+                    building footprints do not constrain placement. Optional outline layers provide geographic context only; they do not mask or move the particles. The simplified boundaries are not intended for legal or precision cartographic use.</p>
             </div>
             <div>
                 <p class="eyebrow">Shared evidence</p>
@@ -454,6 +478,7 @@
                     boundaries. Counts are modeled residential population, not foot traffic or daytime population. A
                     fixed particle budget apportions dots by population using systematic rounding, so sparsely populated
                     cells may have no dots.</p>
+                <p>Boundary linework: <a href="https://www.naturalearthdata.com/">Natural Earth</a> 1:10m admin-1, via <a href="https://github.com/winterwang/japan-map">winterwang/japan-map</a> (public domain, simplified). Shared prefecture edges are drawn once; the exterior edges form the Japan outline.</p>
                 <p><a href="../mountains-made-of-people/index.html">Visit the sister exhibition ↗</a> · <a
                         href="https://www.kontur.io/datasets/population-dataset/">Kontur Population</a> · <a
                         href="https://data.humdata.org/dataset/kontur-population-japan">HDX Japan</a> · <a
@@ -464,7 +489,7 @@
         <footer><span>DERAILED. — One thing led to another.</span><span>Human topography / 02</span></footer>
     </main>
     <script
-        type="module">import('./engine.js?v=3').catch(e => { document.getElementById('status').textContent = 'Unable to start the particle studio. Check your browser, WebGL and network connection.'; console.error(e); });</script>
+        type="module">import('./engine.js?v=4').catch(e => { document.getElementById('status').textContent = 'Unable to start the particle studio. Check your browser, WebGL and network connection.'; console.error(e); });</script>
 </body>
 
 </html>
