@@ -1,0 +1,301 @@
+---
+title: "Spatial Grid Lab — A world of pentagons"
+subtitle: "空間のかたち · Research notebook 01"
+format:
+  html:
+    toc: true
+    fig-width: 10
+    fig-height: 8
+---
+
+## 00 — What if Tokyo were made of pentagons?
+
+Same convenience stores, different spatial lens. This notebook reuses the
+KONBINI Phase 01 observations and explores the A5 discrete global grid system.
+No Databricks, new downloads of geographic data, or public exhibition required.
+
+Run one chunk at a time in Positron. Change the resolution and see what happens.
+
+```{r}
+#| label: install-packages
+#| eval: false
+# Run once if needed. A5 1.x uses the permanent A5 cell IDs.
+install.packages(c("a5R", "wk"))
+```
+
+```{r}
+#| label: setup
+library(tidyverse)
+library(sf)
+library(fs)
+library(here)
+library(a5R)
+
+here::i_am("research/spatial-grid-lab/01_a5_konbini.qmd")
+
+stopifnot(packageVersion("a5R") >= "1.0.0")
+packageVersion("a5R")
+
+# Reuse the same inventory, official ward boundaries and strict point-to-ward
+# assignment as KONBINI 02–04. This also loads the existing atlas themes.
+# The pantry requires gt, systemfonts, ragg and the installed Japanese fonts.
+source(here("research", "konbini", "research-pantry.R"))
+
+research_inputs |>
+  mutate(file = fs::path_rel(file, start = here())) |>
+  knitr::kable()
+```
+
+## 01 — Choose the spatial lens
+
+Unlike a postal code or a ward, A5 cells belong to a global equal-area grid.
+Resolution numbers are specific to A5, not interchangeable with H3.
+
+```{r}
+#| label: choose-resolution
+resolutions <- 11:14
+focus_resolution <- 13L
+
+tibble(
+  resolution = resolutions,
+  cell_area_km2 = as.numeric(a5_cell_area(resolutions, units = "km^2")),
+  mean_edge_m = as.numeric(a5_cell_edge_length_avg(resolutions, units = "m"))
+) |>
+  knitr::kable(digits = 3)
+
+stopifnot(focus_resolution %in% resolutions)
+```
+
+### First, just one point
+
+```{r}
+#| label: first-pentagon
+# Shibuya Station, approximate longitude and latitude in degrees.
+shibuya_cell <- a5_lonlat_to_cell(139.7016, 35.6580, focus_resolution)
+shibuya_cell
+
+# A5 returns a wk geometry vector; sf can read it via wk.
+shibuya_boundary <- a5_cell_to_boundary(shibuya_cell)
+plot(shibuya_boundary, col = "#d8e2dc", border = "#344e41")
+```
+
+## 02 — From points to cells
+
+Keep the study area consistent with the KONBINI atlas: Tokyo's 23 special
+wards. The unit of observation is one mapped OSM convenience node, not a
+verified physical store.
+
+```{r}
+#| label: prepare-points
+# The pantry uses a projected CRS. A5 expects longitude and latitude.
+points_wgs84 <- tokyo_23_konbini |>
+  st_transform("OGC:CRS84")
+
+stopifnot(
+  all(st_geometry_type(points_wgs84) == "POINT"),
+  !any(st_is_empty(points_wgs84))
+)
+
+xy <- st_coordinates(points_wgs84)
+
+points <- points_wgs84 |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  transmute(osm_node_id, brand_group,
+            longitude = xy[, "X"], latitude = xy[, "Y"])
+
+stopifnot(nrow(points) == nrow(xy), all(is.finite(xy)),
+          !anyDuplicated(points$osm_node_id))
+
+glimpse(points)
+```
+
+```{r}
+#| label: index-one-resolution
+# Vectorised indexing: one call for every point.
+# Keep the 64-bit cell IDs as a5_cell vectors, never floating-point numbers.
+assignments <- points |>
+  mutate(cell = a5_lonlat_to_cell(longitude, latitude, focus_resolution))
+
+stopifnot(!anyNA(assignments$cell))
+assignments |> select(osm_node_id, brand_group, cell) |> head(10)
+```
+
+```{r}
+#| label: count-cells
+# Grain: one occupied A5 cell at the chosen resolution.
+cell_counts <- assignments |>
+  count(cell, name = "mapped_nodes", sort = TRUE)
+
+stopifnot(sum(cell_counts$mapped_nodes) == nrow(points))
+
+cell_counts |> head(10)
+```
+
+## 03 — Draw the pentagonal city
+
+A cell ID is a key; its boundary is a geometry. We only create geometry
+once per occupied cell, not once per store.
+
+```{r}
+#| label: make-geometry
+# wk converts the returned WKB directly to an sf geometry column.
+cell_geometry <- wk::wk_handle(
+  a5_cell_to_boundary(cell_counts$cell),
+  wk::sfc_writer()
+)
+
+# A5 boundaries are WGS84 longitude/latitude.
+if (is.na(st_crs(cell_geometry))) {
+  st_crs(cell_geometry) <- "OGC:CRS84"
+}
+
+cell_map <- st_sf(cell_counts, geometry = cell_geometry) |>
+  st_transform(tokyo_crs)
+
+stopifnot(nrow(cell_map) == nrow(cell_counts),
+          !any(st_is_empty(cell_map)))
+```
+
+```{r}
+#| label: map-occupied-cells
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#efebe1", colour = NA) +
+  geom_sf(data = cell_map, aes(fill = mapped_nodes),
+          colour = "#ffffff", linewidth = 0.16) +
+  geom_sf(data = tokyo_23, fill = NA, colour = "#738681",
+          linewidth = 0.25) +
+  scale_fill_viridis_c(option = "mako", direction = -1,
+                       name = "Mapped nodes") +
+  konbini_map_theme +
+  theme(legend.position = "right") +
+  labs(title = "A world of pentagons",
+       subtitle = paste("Tokyo · A5 resolution", focus_resolution),
+       caption = konbini_attribution)
+```
+
+Full cell outlines are intentionally retained. Counts include only nodes
+assigned to the 23 wards; boundary cells therefore have partial study-area
+coverage. Unshaded areas are not proof of zero stores. These are counts,
+not full-cell density or accessibility.
+
+## 04 — Change the scale
+
+Re-index the original coordinates at every resolution. Do not assume
+that geometries of index children nest inside their index parents.
+
+```{r}
+#| label: multiscale-counts
+# Repeat the same small operation at each resolution.
+make_counts <- function(resolution) {
+  points |>
+    mutate(cell = a5_lonlat_to_cell(longitude, latitude, resolution)) |>
+    count(cell, name = "mapped_nodes") |>
+    mutate(resolution = resolution, .before = 1)
+}
+
+all_counts <- map_dfr(resolutions, make_counts)
+
+scale_summary <- all_counts |>
+  group_by(resolution) |>
+  summarise(occupied_cells = n(),
+            total_nodes = sum(mapped_nodes),
+            max_nodes = max(mapped_nodes), .groups = "drop") |>
+  mutate(cell_area_km2 = as.numeric(a5_cell_area(resolution, units = "km^2")))
+
+stopifnot(!anyNA(all_counts$cell),
+          all(scale_summary$total_nodes == nrow(points)))
+
+scale_summary |> knitr::kable(digits = 3)
+```
+
+```{r}
+#| label: multiscale-map
+# Each row now represents a resolution × occupied cell.
+all_geometry <- wk::wk_handle(
+  a5_cell_to_boundary(all_counts$cell), wk::sfc_writer()
+)
+if (is.na(st_crs(all_geometry))) {
+  st_crs(all_geometry) <- "OGC:CRS84"
+}
+
+all_maps <- st_sf(all_counts, geometry = all_geometry) |>
+  st_transform(tokyo_crs)
+
+# Same viewport and count colour scale in every panel.
+# Zooming the viewport does not change the counts or cell geometry.
+bounds <- st_bbox(tokyo_23)
+
+ggplot() +
+  geom_sf(data = tokyo_23, fill = "#efebe1", colour = NA) +
+  geom_sf(data = all_maps, aes(fill = mapped_nodes),
+          colour = "white", linewidth = 0.12) +
+  geom_sf(data = tokyo_23, fill = NA, colour = "#738681",
+          linewidth = 0.2) +
+  facet_wrap(~ resolution, ncol = 2, labeller = label_both) +
+  coord_sf(xlim = unname(bounds[c("xmin", "xmax")]),
+           ylim = unname(bounds[c("ymin", "ymax")]),
+           expand = FALSE) +
+  scale_fill_viridis_c(option = "mako", direction = -1,
+                       trans = "sqrt", name = "Mapped nodes") +
+  konbini_map_theme +
+  theme(legend.position = "right",
+        strip.text = element_text(colour = "#263e3c")) +
+  labs(title = "One city, four scales",
+       subtitle = "Direct point assignment · Shared square-root count scale",
+       caption = konbini_attribution)
+```
+
+## 05 — An unexpected rabbit hole: two hierarchies
+
+A5's index hierarchy follows its space-filling curve. It is not identical
+to geographic containment. Compare the coarse cell obtained directly from
+a store's coordinates with the index parent of its fine cell.
+
+```{r}
+#| label: hierarchy-audit
+fine_resolution <- max(resolutions)
+coarse_resolution <- min(resolutions)
+
+hierarchy_audit <- points |>
+  mutate(
+    fine_cell = a5_lonlat_to_cell(longitude, latitude, fine_resolution),
+    direct_coarse = a5_lonlat_to_cell(longitude, latitude, coarse_resolution),
+    index_parent = a5_cell_to_parent(fine_cell, parent_resolution = coarse_resolution),
+    spatial_supercell = a5_cell_to_supercell(fine_cell, resolution = coarse_resolution)
+  ) |>
+  summarise(
+    nodes = n(),
+    index_parent_agrees = mean(index_parent == direct_coarse),
+    spatial_supercell_agrees = mean(spatial_supercell == direct_coarse)
+  )
+
+hierarchy_audit |> knitr::kable(digits = 4)
+```
+
+The spatial supercell uses the fine cell's centre, not the original point.
+It may also disagree with direct indexing near a coarse-cell boundary.
+Agreement here is a property of these observations and resolutions, not a
+universal benchmark.
+
+## 06 — Field notes
+
+- At which resolution does Tokyo's pattern become legible?
+- Where do the pentagons look different from a regular planar grid?
+- How does re-indexing differ from rolling up IDs?
+- Next detour: compare H3 and A5 at approximately equal cell areas using
+  these exact same points, then investigate brand composition and
+  boundary-aware density.
+
+## Sources and reproducibility
+
+- [A5](https://a5geo.org/) and [a5R getting started](https://cran.r-project.org/web/packages/a5R/vignettes/a5R.html).
+- [A5 spatial hierarchy](https://cran.r-project.org/web/packages/a5R/vignettes/spatial-hierarchy.html).
+- [KONBINI research pantry](../konbini/README.md): input lineage, scope and attribution.
+- OpenStreetMap contributors (ODbL 1.0) and MLIT N03 (2026, CC BY 4.0).
+- Local inputs only; no raw assets or generated results are committed.
+
+```{r}
+#| label: session-info
+sessionInfo()
+```
