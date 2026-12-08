@@ -26,6 +26,10 @@ Generate seeded positions uniformly inside planar triangles formed by projected 
 
 Choose geography, source resolution, particle budget and seed. Adjust particle thickness, size, opacity, palette and colour encoding without resampling. Choose a formation: Density-driven (default), Atmospheric, Nebula, Cartographic or Original. Cartographic selects a north-up camera and disables thickness; switching back restores the gallery angle. Camera changes alone do not modify formation or thickness. Orbit, pan, zoom, slowly rotate or save a PNG at the displayed canvas resolution.
 
+### Light and motion
+
+All effects default to off and can be combined with any formation (breathing is disabled for Cartographic). Stardust adds a shader-local soft halo around each sprite while retaining its core size; it is not a post-processing bloom pass. Twinkle varies particle opacity with a stable per-particle phase and frequency. Breathing Cities scales height by a gentle sinusoid with a spatial phase offset. Its default amplitude is 6%, and its angular speed is 0.35 rad/s (approximately an 18-second period). Phase integrates frame time so changing speed does not jump the cycle. Effects modify GPU uniforms only and do not resample the points, change the population counts, or imply observed movement. PNG export captures the current frame. Constellations and full-screen bloom are not implemented in this version.
+
 ## Validation
 
 Both repository assets reconciled to 123,367,000 modeled residents. The allocation algorithm was tested with 40k, 140k and 320k dots on both datasets; all six allocations conserve the requested total and have per-cell errors below one dot. JavaScript syntax and literal DOM IDs were checked. Live WebGL rendering, projected polygon sampling and CDN availability still require browser testing.
