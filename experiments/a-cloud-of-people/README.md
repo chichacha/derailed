@@ -30,6 +30,12 @@ Choose geography, source resolution, particle budget and seed. Adjust particle t
 
 All effects default to off and can be combined with any formation (breathing is disabled for Cartographic). Stardust adds a shader-local soft halo around each sprite while retaining its core size; it is not a post-processing bloom pass. Twinkle varies particle opacity with a stable per-particle phase and frequency. Breathing Cities scales height by a gentle sinusoid with a spatial phase offset. Its default amplitude is 6%, and its angular speed is 0.35 rad/s (approximately an 18-second period). Phase integrates frame time so changing speed does not jump the cycle. Effects modify GPU uniforms only and do not resample the points, change the population counts, or imply observed movement. PNG export captures the current frame. Constellations and full-screen bloom are not implemented in this version.
 
+### Geographic anchors
+
+Japan outline defaults to on at 30% opacity. Prefecture boundaries default to off and use 55% of the selected outline opacity. Both layers are independent of formation and motion; Porcelain uses darker linework. The lines share the cloud's LAEA projection, view origin and scale, are drawn slightly beneath the particles, and are clipped to the rectangular study window for regional views. No filled polygons or population masking are introduced.
+
+The local `data/japan-lines.json` is derived from the public-domain Natural Earth 1:10m admin-1 dataset via [winterwang/japan-map](https://github.com/winterwang/japan-map/blob/master/japan_s25.topojson), simplified to 25% by the upstream project. The source TopoJSON blob SHA is recorded in the JSON. We decode the topology's delta-encoded coordinates and classify each arc by the number of distinct prefectures referencing it: one owner is an exterior edge, two or more is a shared prefecture edge. This yields 101 exterior arcs and 86 shared arcs (47 prefectures). Minor islands may be absent; this is generalized reference linework, not authoritative legal boundaries. No additional runtime CDN or R preparation is needed. If the outline asset fails, the population cloud remains available.
+
 ## Validation
 
 Both repository assets reconciled to 123,367,000 modeled residents. The allocation algorithm was tested with 40k, 140k and 320k dots on both datasets; all six allocations conserve the requested total and have per-cell errors below one dot. JavaScript syntax and literal DOM IDs were checked. Live WebGL rendering, projected polygon sampling and CDN availability still require browser testing.
