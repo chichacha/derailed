@@ -48,6 +48,13 @@ controls.maxDistance = 850;
 controls.maxPolarAngle = Math.PI / 2 - .01;
 let cloud = null, current = null, request = 0, maxDensity = 0;
 const assets = new Map();
+const formations = {
+  flat: {mode:0, note:'A flat dot-density map. The geographic distribution is the entire composition.'},
+  density: {mode:1, note:'Cloud height follows the population density of each source H3 cell. Dense places rise; sparse places stay near the ground.'},
+  atmosphere: {mode:2, note:'A smoothed population field shapes a continuous, low cloud over neighboring settlements.'},
+  nebula: {mode:3, note:'A suspended cloud band follows the smoothed density field. The extra elevation is artistic.'},
+  original: {mode:4, note:'The original experiment: independent vertical dispersion, like curtains of light.'}
+};
 
 // Seeded randomness keeps the cloud stable when styling or orbiting.
 function seededRandom(seed) {
@@ -128,6 +135,44 @@ function makeSampler(row) {
             (1-u)*c[1]+u*(1-v)*a[1]+u*v*b[1]];
   };
 }
+// Make a continuous, view-relative field from cell population mass.
+// Deposit each cell's mass bilinearly on a regular grid, then convolve
+// with a separable Gaussian. The bandwidth is 1.5% of the view's span,
+// not a fixed physical distance. This is a visual field, not a new dataset.
+function makeDensityField(rows,originX,originZ,scale) {
+  const n=121,half=60,sigma=1.5,radius=Math.ceil(3*sigma);
+  const mass=new Float64Array(n*n),temp=new Float64Array(n*n),field=new Float64Array(n*n);
+  const grid=(x,z)=>[Math.max(0,Math.min(n-1.000001,x+half)),Math.max(0,Math.min(n-1.000001,z+half))];
+  for(const r of rows){
+    const [x,z]=grid((r[1]-originX)*scale,(r[2]-originZ)*scale);
+    const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j;
+    mass[j*n+i]+=r[3]*(1-u)*(1-v);
+    mass[j*n+i+1]+=r[3]*u*(1-v);
+    mass[(j+1)*n+i]+=r[3]*(1-u)*v;
+    mass[(j+1)*n+i+1]+=r[3]*u*v;
+  }
+  const weights=Array.from({length:2*radius+1},(_,i)=>Math.exp(-.5*((i-radius)/sigma)**2));
+  const norm=weights.reduce((a,b)=>a+b,0);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    let value=0;
+    for(let k=-radius;k<=radius;k++)if(i+k>=0&&i+k<n)value+=mass[j*n+i+k]*weights[k+radius];
+    temp[j*n+i]=value/norm;
+  }
+  let peak=0;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    let value=0;
+    for(let k=-radius;k<=radius;k++)if(j+k>=0&&j+k<n)value+=temp[(j+k)*n+i]*weights[k+radius];
+    field[j*n+i]=value/norm;
+    peak=Math.max(peak,field[j*n+i]);
+  }
+  return (x,z)=>{
+    const [gx,gz]=grid(x,z);
+    const i=Math.floor(gx),j=Math.floor(gz),u=gx-i,v=gz-j;
+    const value=field[j*n+i]*(1-u)*(1-v)+field[j*n+i+1]*u*(1-v)+
+      field[(j+1)*n+i]*(1-u)*v+field[(j+1)*n+i+1]*u*v;
+    return Math.sqrt(Math.max(0,Math.min(1,value/(peak||1))));
+  };
+}
 function build(rows,budget,seed) {
   const total=rows.reduce((s,r)=>s+r[3],0);
   if(!rows.length||total<=0) throw new Error('No population in this window');
@@ -142,7 +187,8 @@ function build(rows,budget,seed) {
   const scale=100/Math.max(maxX-minX,maxZ-minZ,1);
   const random=seededRandom(seed);
   const counts=allocate(rows,total,budget,random());
-  const pos=new Float32Array(budget*3), density=new Float32Array(budget);
+  const pos=new Float32Array(budget*3), density=new Float32Array(budget), smooth=new Float32Array(budget);
+  const field=makeDensityField(rows,originX,originZ,scale);
   let j=0;
   for(let i=0;i<rows.length;i++) {
     if(!counts[i])continue;
@@ -151,30 +197,40 @@ function build(rows,budget,seed) {
     for(let k=0;k<counts[i];k++) {
       const [x,z]=sample(random);
       pos[j*3]=(x-originX)*scale;
-      // Gentle dispersion, independent of density: not mountains in disguise.
+      // Keep the original seeded height variate for all formation modes.
       pos[j*3+1]=(random()+random()+random())/3*18;
       pos[j*3+2]=(z-originZ)*scale;
       density[j]=shade;
+      smooth[j]=field(pos[j*3],pos[j*3+2]);
       j++;
     }
   }
   if(j!==budget||!pos.every(Number.isFinite))throw new Error('Particle allocation failed');
-  return {pos,density,total,budget};
+  if(!smooth.every(Number.isFinite))throw new Error('Density field failed');
+  return {pos,density,smooth,total,budget};
 }
 function makeMaterial() {
   return new THREE.ShaderMaterial({
     uniforms:{
-      uLift:{value:.32},uSize:{value:1.6},uOpacity:{value:.65},
+      uLift:{value:.70},uFormation:{value:1},uSize:{value:1.0},uOpacity:{value:.65},
       uPixelRatio:{value:renderer.getPixelRatio()},uUseDensity:{value:1},
       uC0:{value:new THREE.Color()},uC1:{value:new THREE.Color()},
       uC2:{value:new THREE.Color()},uC3:{value:new THREE.Color()}
     },
     vertexShader:`
       attribute float aDensity;
-      uniform float uLift,uSize,uPixelRatio;
+      attribute float aSmooth;
+      uniform float uLift,uSize,uPixelRatio,uFormation;
       varying float vDensity;
       void main(){
-        vec3 p=position;p.y*=uLift;
+        vec3 p=position;
+        float r=position.y/18.0;
+        // Same X/Z and count in every mode. Only the vertical encoding changes.
+        if(uFormation<0.5) p.y=0.0;
+        else if(uFormation<1.5) p.y=r*(0.4+17.0*pow(aDensity,1.25))*uLift;
+        else if(uFormation<2.5) p.y=r*(0.5+13.0*aSmooth)*uLift;
+        else if(uFormation<3.5) p.y=max(0.0,1.0+9.0*aSmooth+(r-0.5)*(1.0+8.0*aSmooth))*uLift;
+        else p.y=position.y*uLift;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
         gl_PointSize=uSize*uPixelRatio;
         vDensity=aDensity;
@@ -199,6 +255,7 @@ function mount(result) {
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.BufferAttribute(result.pos,3));
   geometry.setAttribute('aDensity',new THREE.BufferAttribute(result.density,1));
+  geometry.setAttribute('aSmooth',new THREE.BufferAttribute(result.smooth,1));
   if(cloud){scene.remove(cloud);cloud.geometry.dispose();cloud.material.dispose();}
   cloud=new THREE.Points(geometry,makeMaterial());
   cloud.frustumCulled=false;
@@ -207,6 +264,9 @@ function mount(result) {
 }
 function updateStyle() {
   const p=palettes[$('palette').value];
+  const formation=formations[$('formation').value];
+  $('formationNote').textContent=formation.note;
+  $('lift').disabled=formation.mode===0;
   scene.background=new THREE.Color(p.bg);
   $('gradient').style.background=$('colour').value==='uniform'?p.stops[2]:
     'linear-gradient(to right,'+p.stops.join(',')+')';
@@ -217,6 +277,7 @@ function updateStyle() {
   if(!cloud)return;
   const u=cloud.material.uniforms;
   u.uLift.value=Number($('lift').value)/100;
+  u.uFormation.value=formation.mode;
   u.uSize.value=Number($('size').value);
   u.uOpacity.value=Number($('opacity').value)/100;
   u.uUseDensity.value=$('colour').value==='density'?1:0;
@@ -227,7 +288,7 @@ function fit() {
   const distance=145*Math.max(1,1/camera.aspect);
   controls.target.set(0,0,0);
   if(top)camera.position.set(0,distance,.01);
-  else camera.position.set(distance*.34,distance*.92,distance*.66);
+  else camera.position.set(distance*.08,distance*1.05,distance*.55);
   controls.update();
 }
 function clearCloud(){
@@ -272,15 +333,19 @@ async function load() {
 }
 for(const id of ['lift','size','opacity','palette','colour'])$(id).addEventListener('input',updateStyle);
 for(const id of ['region','resolution','budget','seed'])$(id).addEventListener('change',load);
-$('view').addEventListener('change',()=>{
-  if($('view').value==='top'){$('lift').value=0;updateStyle();}
-  fit();
+$('formation').addEventListener('change',()=>{
+  // A cartographic view starts north-up. Returning to a cloud restores
+  // the gallery camera, without zeroing the user's thickness setting.
+  if($('formation').value==='flat'){$('view').value='top';fit();}
+  else if($('view').value==='top'){$('view').value='orbit';fit();}
+  updateStyle();
 });
+$('view').addEventListener('change',fit);
 $('reset').addEventListener('click',fit);
 $('spin').addEventListener('change',()=>controls.autoRotate=$('spin').checked);
 $('export').addEventListener('click',()=>{
   if(!current)return;
-  const name='cloud-of-people-'+current.region+'-r'+current.res+'-seed'+current.seed+'.png';
+  const name='cloud-of-people-'+current.region+'-r'+current.res+'-'+$('formation').value+'-seed'+current.seed+'.png';
   renderer.render(scene,camera);
   renderer.domElement.toBlob(blob=>{
     if(!blob)return;
