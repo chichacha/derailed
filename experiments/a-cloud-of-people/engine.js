@@ -48,6 +48,7 @@ controls.maxDistance = 850;
 controls.maxPolarAngle = Math.PI / 2 - .01;
 let cloud = null, current = null, request = 0, maxDensity = 0;
 const assets = new Map();
+let boundaryPromise=null,outlineLayers=null;
 const formations = {
   flat: {mode:0, note:'A flat dot-density map. The geographic distribution is the entire composition.'},
   density: {mode:1, note:'Cloud height follows the population density of each source H3 cell. Dense places rise; sparse places stay near the ground.'},
@@ -207,7 +208,93 @@ function build(rows,budget,seed) {
   }
   if(j!==budget||!pos.every(Number.isFinite))throw new Error('Particle allocation failed');
   if(!smooth.every(Number.isFinite))throw new Error('Density field failed');
-  return {pos,density,smooth,total,budget};
+  return {pos,density,smooth,total,budget,originX,originZ,scale};
+}
+// Geographic anchors share the exact projection, origin and scale of the cloud.
+// Clip each segment (not whole polygons) to the selected regional rectangle.
+function clipSegment(a,b,box){
+  if(!box)return [a,b];
+  const dx=b[0]-a[0],dz=b[1]-a[1];
+  let t0=0,t1=1;
+  for(const [p,q] of [[-dx,a[0]-box[0]],[dx,box[1]-a[0]],[-dz,a[1]-box[2]],[dz,box[3]-a[1]]]){
+    if(p===0){if(q<0)return null;continue;}
+    const t=q/p;
+    if(p<0)t0=Math.max(t0,t);else t1=Math.min(t1,t);
+    if(t0>t1)return null;
+  }
+  return [[a[0]+t0*dx,a[1]+t0*dz],[a[0]+t1*dx,a[1]+t1*dz]];
+}
+function boundaryData(){
+  if(!boundaryPromise)boundaryPromise=fetch('./data/japan-lines.json')
+    .then(r=>{if(!r.ok)throw Error('Boundary HTTP '+r.status);return r.json();})
+    .then(d=>{
+      if(d.schema!==1||d.prefecture_count!==47)throw Error('Unexpected boundary schema');
+      const convert=lines=>{
+        if(!Array.isArray(lines)||!lines.length)throw Error('Missing boundary lines');
+        return lines.map(line=>line.map(([lon,lat])=>projectKm(lon,lat)));
+      };
+      return {coast:convert(d.coast),prefecture:convert(d.prefecture)};
+    }).catch(e=>{boundaryPromise=null;throw e;});
+  return boundaryPromise;
+}
+function clearOutlines(){
+  if(!outlineLayers)return;
+  for(const line of Object.values(outlineLayers)){
+    scene.remove(line);line.geometry.dispose();line.material.dispose();
+  }
+  outlineLayers=null;
+}
+function makeOutline(lines,result,box){
+  const positions=[];
+  const {originX,originZ,scale}=result;
+  for(const line of lines)for(let i=1;i<line.length;i++){
+    const seg=clipSegment(line[i-1],line[i],box);
+    if(!seg)continue;
+    for(const [x,z] of seg)positions.push((x-originX)*scale,-.12,(z-originZ)*scale);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  const material=new THREE.LineBasicMaterial({transparent:true,depthWrite:false,depthTest:false});
+  const layer=new THREE.LineSegments(geometry,material);
+  // Draw the linework before the transparent cloud, never on top of the stars.
+  layer.renderOrder=-10;
+  return layer;
+}
+function updateOutlineStyle(){
+  const opacity=Number($('outlineOpacity').value)/100;
+  $('outlineOpacityValue').value=$('outlineOpacity').value+'%';
+  $('outlineOpacity').disabled=!$('showJapanOutline').checked&&!$('showPrefOutline').checked;
+  if(!outlineLayers)return;
+  const color=$('palette').value==='Porcelain'?'#35556a':'#b4cbd0';
+  outlineLayers.coast.visible=$('showJapanOutline').checked;
+  outlineLayers.prefecture.visible=$('showPrefOutline').checked;
+  outlineLayers.coast.material.color.set(color);
+  outlineLayers.prefecture.material.color.set(color);
+  outlineLayers.coast.material.opacity=opacity;
+  outlineLayers.prefecture.material.opacity=opacity*.55;
+}
+async function mountOutlines(result,region,id){
+  clearOutlines();
+  $('outlineStatus').textContent='Loading geographic outlines…';
+  try{
+    const data=await boundaryData();
+    if(id!==request)return;
+    const spec=regions[region];
+    let box=null;
+    if(spec.center){
+      const [x,z]=projectKm(...spec.center);
+      box=[x-spec.halfWidth,x+spec.halfWidth,z-spec.halfHeight,z+spec.halfHeight];
+    }
+    outlineLayers={coast:makeOutline(data.coast,result,box),prefecture:makeOutline(data.prefecture,result,box)};
+    for(const layer of Object.values(outlineLayers))scene.add(layer);
+    updateOutlineStyle();
+    $('outlineStatus').textContent='Simplified Natural Earth boundaries · visual reference only.';
+  }catch(e){
+    if(id!==request)return;
+    clearOutlines();
+    $('outlineStatus').textContent='Outlines unavailable. The population cloud is unaffected.';
+    console.warn('Boundary layer unavailable',e);
+  }
 }
 function makeMaterial() {
   return new THREE.ShaderMaterial({
@@ -304,6 +391,7 @@ function updateStyle() {
   $('breathSpeed').disabled=!breathing;
   $('glow').disabled=!$('stardust').checked;
   $('twinkle').disabled=!$('twinkling').checked;
+  updateOutlineStyle();
   if(!cloud)return;
   const u=cloud.material.uniforms;
   u.uLift.value=Number($('lift').value)/100;
@@ -325,6 +413,8 @@ function fit() {
   controls.update();
 }
 function clearCloud(){
+  clearOutlines();
+  $('outlineStatus').textContent='Outlines waiting for population view.';
   if(cloud){scene.remove(cloud);cloud.geometry.dispose();cloud.material.dispose();cloud=null;}
   current=null;
   $('export').disabled=true;
@@ -344,6 +434,8 @@ async function load() {
     if(id!==request)return;
     const result=build(rows,budget,seed);
     mount(result);
+    // Optional geography must never block a working population view.
+    void mountOutlines(result,region,id);
     const resetCamera=!current||current.region!==region;
     current={region,res,seed};
     if(resetCamera)fit();
@@ -365,6 +457,7 @@ async function load() {
   }
 }
 for(const id of ['lift','size','opacity','palette','colour','breathing','breathAmp','breathSpeed','stardust','glow','twinkling','twinkle'])$(id).addEventListener('input',updateStyle);
+for(const id of ['showJapanOutline','showPrefOutline','outlineOpacity'])$(id).addEventListener('input',updateOutlineStyle);
 for(const id of ['region','resolution','budget','seed'])$(id).addEventListener('change',load);
 $('formation').addEventListener('change',()=>{
   // A cartographic view starts north-up. Returning to a cloud restores
