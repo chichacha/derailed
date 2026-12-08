@@ -213,6 +213,9 @@ function makeMaterial() {
   return new THREE.ShaderMaterial({
     uniforms:{
       uLift:{value:.70},uFormation:{value:1},uSize:{value:1.0},uOpacity:{value:.65},
+      // Optional effects: zero keeps the original static rendering.
+      uBreathAmp:{value:0},uBreathPhase:{value:0},
+      uGlow:{value:0},uTwinkle:{value:0},uTime:{value:0},
       uPixelRatio:{value:renderer.getPixelRatio()},uUseDensity:{value:1},
       uC0:{value:new THREE.Color()},uC1:{value:new THREE.Color()},
       uC2:{value:new THREE.Color()},uC3:{value:new THREE.Color()}
@@ -221,7 +224,9 @@ function makeMaterial() {
       attribute float aDensity;
       attribute float aSmooth;
       uniform float uLift,uSize,uPixelRatio,uFormation;
-      varying float vDensity;
+      uniform float uBreathAmp,uBreathPhase,uGlow,uTwinkle,uTime;
+      varying float vDensity,vSpark;
+      varying float vGlowScale;
       void main(){
         vec3 p=position;
         float r=position.y/18.0;
@@ -231,20 +236,35 @@ function makeMaterial() {
         else if(uFormation<2.5) p.y=r*(0.5+13.0*aSmooth)*uLift;
         else if(uFormation<3.5) p.y=max(0.0,1.0+9.0*aSmooth+(r-0.5)*(1.0+8.0*aSmooth))*uLift;
         else p.y=position.y*uLift;
+        // A spatially coherent phase: neighbouring settlements breathe together,
+        // rather than making each particle oscillate independently.
+        if(uFormation>0.5){
+          float phase=position.x*0.045+position.z*0.035+aSmooth*0.8;
+          p.y*=1.0+uBreathAmp*sin(uBreathPhase+phase);
+        }
+        // A stable per-particle phase and frequency for slow, gentle twinkling.
+        float seed=fract(sin(dot(position,vec3(12.9898,78.233,37.719)))*43758.5453);
+        vSpark=1.0-uTwinkle*0.5*(1.0-sin(uTime*(0.6+seed*1.1)+seed*6.2831853));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
-        gl_PointSize=uSize*uPixelRatio;
+        // Enlarge the sprite only for its soft halo, keeping the core unchanged.
+        vGlowScale=1.0+2.0*uGlow;
+        gl_PointSize=uSize*uPixelRatio*vGlowScale;
         vDensity=aDensity;
       }`,
     fragmentShader:`
-      uniform float uOpacity,uUseDensity;
+      uniform float uOpacity,uUseDensity,uGlow;
       uniform vec3 uC0,uC1,uC2,uC3;
-      varying float vDensity;
+      varying float vDensity,vSpark;
+      varying float vGlowScale;
       void main(){
         float d=length(gl_PointCoord-vec2(.5))*2.0;
         if(d>1.0)discard;
         float t=mix(.66,clamp(vDensity,0.0,1.0),uUseDensity)*3.0;
         vec3 c=t<1.0?mix(uC0,uC1,t):t<2.0?mix(uC1,uC2,t-1.0):mix(uC2,uC3,t-2.0);
-        float alpha=uOpacity*(1.0-smoothstep(.35,1.0,d));
+        float core=1.0-smoothstep(.35,1.0,d*vGlowScale);
+        // Shader-local halo, not a full-screen post-processing bloom pass.
+        float halo=uGlow*0.18*exp(-3.5*d*d)*(1.0-smoothstep(.65,1.0,d));
+        float alpha=uOpacity*max(core,halo)*vSpark;
         gl_FragColor=vec4(c,alpha);
         #include <colorspace_fragment>
       }`,
@@ -274,6 +294,16 @@ function updateStyle() {
   $('liftValue').value=$('lift').value+'%';
   $('sizeValue').value=$('size').value;
   $('opacityValue').value=$('opacity').value+'%';
+  $('breathAmpValue').value=$('breathAmp').value+'%';
+  $('breathSpeedValue').value=Number($('breathSpeed').value).toFixed(2)+' rad/s';
+  $('glowValue').value=$('glow').value+'%';
+  $('twinkleValue').value=$('twinkle').value+'%';
+  const breathing=$('breathing').checked&&formation.mode!==0;
+  $('breathing').disabled=formation.mode===0;
+  $('breathAmp').disabled=!breathing;
+  $('breathSpeed').disabled=!breathing;
+  $('glow').disabled=!$('stardust').checked;
+  $('twinkle').disabled=!$('twinkling').checked;
   if(!cloud)return;
   const u=cloud.material.uniforms;
   u.uLift.value=Number($('lift').value)/100;
@@ -281,6 +311,9 @@ function updateStyle() {
   u.uSize.value=Number($('size').value);
   u.uOpacity.value=Number($('opacity').value)/100;
   u.uUseDensity.value=$('colour').value==='density'?1:0;
+  u.uBreathAmp.value=breathing?Number($('breathAmp').value)/100:0;
+  u.uGlow.value=$('stardust').checked?Number($('glow').value)/100:0;
+  u.uTwinkle.value=$('twinkling').checked?Number($('twinkle').value)/100:0;
   p.stops.forEach((c,i)=>u['uC'+i].value.set(c));
 }
 function fit() {
@@ -331,7 +364,7 @@ async function load() {
     console.error(e);
   }
 }
-for(const id of ['lift','size','opacity','palette','colour'])$(id).addEventListener('input',updateStyle);
+for(const id of ['lift','size','opacity','palette','colour','breathing','breathAmp','breathSpeed','stardust','glow','twinkling','twinkle'])$(id).addEventListener('input',updateStyle);
 for(const id of ['region','resolution','budget','seed'])$(id).addEventListener('change',load);
 $('formation').addEventListener('change',()=>{
   // A cartographic view starts north-up. Returning to a cloud restores
@@ -362,5 +395,20 @@ function resize(){
 }
 new ResizeObserver(resize).observe(stage);
 resize();updateStyle();fit();
-renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
+// Integrate phase rather than multiplying absolute time by the speed slider:
+ // changing speed won't cause a visible jump in the breathing cycle.
+let previousFrame=null,breathPhase=0,twinkleTime=0;
+renderer.setAnimationLoop(now=>{
+  const dt=previousFrame===null?0:Math.max(0,Math.min(.1,(now-previousFrame)/1000));
+  previousFrame=now;
+  if(cloud){
+    const u=cloud.material.uniforms;
+    if(u.uBreathAmp.value>0)breathPhase=(breathPhase+dt*Number($('breathSpeed').value))%(2*Math.PI);
+    if(u.uTwinkle.value>0)twinkleTime+=dt;
+    u.uBreathPhase.value=breathPhase;
+    u.uTime.value=twinkleTime;
+  }
+  controls.update();
+  renderer.render(scene,camera);
+});
 load();
