@@ -1,0 +1,284 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+const fmt = new Intl.NumberFormat('en', {maximumFractionDigits: 1});
+const h3 = globalThis.h3, proj4 = globalThis.proj4;
+if (!h3?.cellToBoundary || !proj4) throw new Error('Missing geographic libraries');
+const projection = '+proj=laea +lat_0=37 +lon_0=138 +datum=WGS84 +units=m +no_defs';
+const project = proj4('EPSG:4326', projection);
+const palettes = {
+  Starlight: {bg:'#0a1421', stops:['#35566d','#77b5b9','#e3e8da','#f9d28f']},
+  Porcelain: {bg:'#f0e9dc', stops:['#a6b9be','#537f9a','#20466c','#122c48']},
+  'Tokyo Pop': {bg:'#16182a', stops:['#6560a8','#40b7b6','#f0ce74','#ff82aa']},
+  Ember: {bg:'#21171c', stops:['#86545d','#cb755e','#edaa68','#fff0be']}
+};
+const regions = {
+  japan: {name:'Japan'},
+  tokyo: {name:'Greater Tokyo', center:[139.7016,35.6580], halfWidth:80,halfHeight:75},
+  osaka: {name:'Osaka / Kyoto', center:[135.58,34.86],halfWidth:75,halfHeight:65}
+};
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42,1,.1,2500);
+const renderer = new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.prepend(renderer.domElement);
+renderer.domElement.setAttribute('aria-label','Interactive population particle cloud');
+const controls = new OrbitControls(camera,renderer.domElement);
+controls.enableDamping = true;
+controls.autoRotateSpeed = .40;
+controls.minDistance = 5;
+controls.maxDistance = 850;
+controls.maxPolarAngle = Math.PI / 2 - .01;
+let cloud = null, current = null, request = 0, maxDensity = 0;
+const assets = new Map();
+
+// Seeded randomness keeps the cloud stable when styling or orbiting.
+function seededRandom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Systematic rounding apportions a fixed number of equal-weight particles.
+// Each cell gets either floor or ceil of its ideal proportional allocation.
+function allocate(rows,total,budget,offset) {
+  let cumulative = 0, assigned = 0;
+  return rows.map((r,i) => {
+    cumulative += r[3];
+    const end = i === rows.length-1 ? budget :
+      Math.min(budget,Math.floor(cumulative / total * budget + offset));
+    const n = end - assigned;
+    assigned = end;
+    return n;
+  });
+}
+function validate(d,res) {
+  if(d.schema !== 1 || d.synthetic !== false || d.region !== 'japan' ||
+    Number(d.resolution) !== Number(res) || !Array.isArray(d.rows) ||
+    !d.rows.length || d.columns?.join(',') !== 'h3,x_km,z_km,population,cell_area_km2' ||
+    d.projection !== projection ||
+    d.rows.some(r=>!Array.isArray(r)||r.length!==5||typeof r[0]!=='string'||
+      !r.slice(1).every(Number.isFinite)||r[3]<0||r[4]<=0))
+    throw new Error('Unexpected population asset schema');
+  const total = d.rows.reduce((s,r)=>s+r[3],0);
+  if(!Number.isFinite(total)||total<=0||Math.abs(total-d.total_population)>Math.max(.01,total*1e-8))
+    throw new Error('Population total does not reconcile');
+  return d;
+}
+async function getAsset(res) {
+  if(!assets.has(res)) {
+    const d = await fetch('../mountains-made-of-people/data/japan-r'+res+'.json')
+      .then(r=>{if(!r.ok) throw new Error('HTTP '+r.status);return r.json();});
+    assets.set(res,validate(d,res));
+  }
+  return assets.get(res);
+}
+function subset(d,region) {
+  const spec=regions[region];
+  if(!spec.center) return d.rows.filter(r=>r[3]>0);
+  const [x,y]=project.forward(spec.center);
+  const cx=x/1000,cz=-y/1000;
+  return d.rows.filter(r=>r[3]>0&&Math.abs(r[1]-cx)<=spec.halfWidth&&Math.abs(r[2]-cz)<=spec.halfHeight);
+}
+
+// Use real H3 vertices and the same LAEA projection as the sister exhibition.
+// Triangulate each projected polygon around its centre; sample triangles
+// in proportion to their areas, then use uniform barycentric coordinates.
+function makeSampler(row) {
+  const c=[row[1],row[2]];
+  const vertices=h3.cellToBoundary(row[0]).map(([lat,lon])=>{
+    const [x,y]=project.forward([lon,lat]);return [x/1000,-y/1000];
+  });
+  let total=0;
+  const triangles=vertices.map((a,i)=>{
+    const b=vertices[(i+1)%vertices.length];
+    total+=Math.abs((a[0]-c[0])*(b[1]-c[1])-(a[1]-c[1])*(b[0]-c[0]))/2;
+    return {a,b,end:total};
+  });
+  if(!Number.isFinite(total)||total<=0) throw new Error('Invalid H3 polygon '+row[0]);
+  return random=>{
+    const t=random()*total;
+    const {a,b}=triangles.find(v=>t<v.end)||triangles[triangles.length-1];
+    const u=Math.sqrt(random()),v=random();
+    return [(1-u)*c[0]+u*(1-v)*a[0]+u*v*b[0],
+            (1-u)*c[1]+u*(1-v)*a[1]+u*v*b[1]];
+  };
+}
+function build(rows,budget,seed) {
+  const total=rows.reduce((s,r)=>s+r[3],0);
+  if(!rows.length||total<=0) throw new Error('No population in this window');
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  maxDensity=0;
+  for(const r of rows) {
+    minX=Math.min(minX,r[1]);maxX=Math.max(maxX,r[1]);
+    minZ=Math.min(minZ,r[2]);maxZ=Math.max(maxZ,r[2]);
+    maxDensity=Math.max(maxDensity,r[3]/r[4]);
+  }
+  const originX=(minX+maxX)/2,originZ=(minZ+maxZ)/2;
+  const scale=100/Math.max(maxX-minX,maxZ-minZ,1);
+  const random=seededRandom(seed);
+  const counts=allocate(rows,total,budget,random());
+  const pos=new Float32Array(budget*3), density=new Float32Array(budget);
+  let j=0;
+  for(let i=0;i<rows.length;i++) {
+    if(!counts[i])continue;
+    const r=rows[i],sample=makeSampler(r);
+    const shade=Math.sqrt((r[3]/r[4])/maxDensity);
+    for(let k=0;k<counts[i];k++) {
+      const [x,z]=sample(random);
+      pos[j*3]=(x-originX)*scale;
+      // Gentle dispersion, independent of density: not mountains in disguise.
+      pos[j*3+1]=(random()+random()+random())/3*18;
+      pos[j*3+2]=(z-originZ)*scale;
+      density[j]=shade;
+      j++;
+    }
+  }
+  if(j!==budget||!pos.every(Number.isFinite))throw new Error('Particle allocation failed');
+  return {pos,density,total,budget};
+}
+function makeMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms:{
+      uLift:{value:.32},uSize:{value:1.6},uOpacity:{value:.65},
+      uPixelRatio:{value:renderer.getPixelRatio()},uUseDensity:{value:1},
+      uC0:{value:new THREE.Color()},uC1:{value:new THREE.Color()},
+      uC2:{value:new THREE.Color()},uC3:{value:new THREE.Color()}
+    },
+    vertexShader:`
+      attribute float aDensity;
+      uniform float uLift,uSize,uPixelRatio;
+      varying float vDensity;
+      void main(){
+        vec3 p=position;p.y*=uLift;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+        gl_PointSize=uSize*uPixelRatio;
+        vDensity=aDensity;
+      }`,
+    fragmentShader:`
+      uniform float uOpacity,uUseDensity;
+      uniform vec3 uC0,uC1,uC2,uC3;
+      varying float vDensity;
+      void main(){
+        float d=length(gl_PointCoord-vec2(.5))*2.0;
+        if(d>1.0)discard;
+        float t=mix(.66,clamp(vDensity,0.0,1.0),uUseDensity)*3.0;
+        vec3 c=t<1.0?mix(uC0,uC1,t):t<2.0?mix(uC1,uC2,t-1.0):mix(uC2,uC3,t-2.0);
+        float alpha=uOpacity*(1.0-smoothstep(.35,1.0,d));
+        gl_FragColor=vec4(c,alpha);
+        #include <colorspace_fragment>
+      }`,
+    transparent:true,depthWrite:false,depthTest:false,blending:THREE.NormalBlending
+  });
+}
+function mount(result) {
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(result.pos,3));
+  geometry.setAttribute('aDensity',new THREE.BufferAttribute(result.density,1));
+  if(cloud){scene.remove(cloud);cloud.geometry.dispose();cloud.material.dispose();}
+  cloud=new THREE.Points(geometry,makeMaterial());
+  cloud.frustumCulled=false;
+  scene.add(cloud);
+  updateStyle();
+}
+function updateStyle() {
+  const p=palettes[$('palette').value];
+  scene.background=new THREE.Color(p.bg);
+  $('gradient').style.background=$('colour').value==='uniform'?p.stops[2]:
+    'linear-gradient(to right,'+p.stops.join(',')+')';
+  document.querySelector('.legend').style.visibility=$('colour').value==='uniform'?'hidden':'visible';
+  $('liftValue').value=$('lift').value+'%';
+  $('sizeValue').value=$('size').value;
+  $('opacityValue').value=$('opacity').value+'%';
+  if(!cloud)return;
+  const u=cloud.material.uniforms;
+  u.uLift.value=Number($('lift').value)/100;
+  u.uSize.value=Number($('size').value);
+  u.uOpacity.value=Number($('opacity').value)/100;
+  u.uUseDensity.value=$('colour').value==='density'?1:0;
+  p.stops.forEach((c,i)=>u['uC'+i].value.set(c));
+}
+function fit() {
+  const top=$('view').value==='top';
+  const distance=145*Math.max(1,1/camera.aspect);
+  controls.target.set(0,0,0);
+  if(top)camera.position.set(0,distance,.01);
+  else camera.position.set(distance*.34,distance*.92,distance*.66);
+  controls.update();
+}
+function clearCloud(){
+  if(cloud){scene.remove(cloud);cloud.geometry.dispose();cloud.material.dispose();cloud=null;}
+  current=null;
+  $('export').disabled=true;
+  for(const id of ['population','particles','weight'])$(id).textContent='—';
+}
+async function load() {
+  const id=++request,res=$('resolution').value,region=$('region').value;
+  const budget=Number($('budget').value),seed=Number($('seed').value);
+  $('status').textContent='Preparing particles…';
+  $('export').disabled=true;
+  try {
+    const d=await getAsset(res);
+    if(id!==request)return;
+    const rows=subset(d,region);
+    // Yield once so the loading text can paint before synchronous geometry work.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(id!==request)return;
+    const result=build(rows,budget,seed);
+    mount(result);
+    const resetCamera=!current||current.region!==region;
+    current={region,res,seed};
+    if(resetCamera)fit();
+    $('sceneTitle').textContent=regions[region].name+' · H3 '+res;
+    $('status').textContent=fmt.format(rows.length)+' occupied cells · modeled population';
+    $('population').textContent=fmt.format(result.total);
+    $('particles').textContent=fmt.format(budget);
+    $('weight').textContent=fmt.format(result.total/budget);
+    $('provenance').textContent='Source: '+d.source+' · '+d.input+' · prepared '+d.prepared+
+      '. Shared Japan H3 '+res+' asset; no separate population extraction.';
+    $('export').disabled=false;
+  }catch(e){
+    if(id!==request)return;
+    clearCloud();
+    $('sceneTitle').textContent='Population unavailable';
+    $('status').textContent='Could not load or render this population asset. Check the data file and browser console.';
+    $('provenance').textContent='No synthetic population is substituted.';
+    console.error(e);
+  }
+}
+for(const id of ['lift','size','opacity','palette','colour'])$(id).addEventListener('input',updateStyle);
+for(const id of ['region','resolution','budget','seed'])$(id).addEventListener('change',load);
+$('view').addEventListener('change',()=>{
+  if($('view').value==='top'){$('lift').value=0;updateStyle();}
+  fit();
+});
+$('reset').addEventListener('click',fit);
+$('spin').addEventListener('change',()=>controls.autoRotate=$('spin').checked);
+$('export').addEventListener('click',()=>{
+  if(!current)return;
+  const name='cloud-of-people-'+current.region+'-r'+current.res+'-seed'+current.seed+'.png';
+  renderer.render(scene,camera);
+  renderer.domElement.toBlob(blob=>{
+    if(!blob)return;
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+});
+function resize(){
+  const w=stage.clientWidth,h=stage.clientHeight;
+  if(!w||!h)return;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+resize();updateStyle();fit();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
+load();
