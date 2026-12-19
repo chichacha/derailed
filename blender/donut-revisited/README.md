@@ -60,6 +60,7 @@ The icing is a designed surface, not a fluid simulation.
 - `studio.py` — camera, three area lights, ground and Cycles render settings
 - `build.py` — orchestrates the scene
 - `batch_bake.py` — renders a queue of palettes and seeds to local PNGs
+- `zero_gravity.py` — six-second zero-gravity motion study with baked physics
 - `palettes.json` — five colour families (Tokyo Pop and Porcelain inspired by
   existing DERAILED palettes)
 
@@ -72,6 +73,38 @@ in the script to change the queue. PREVIEW produces a small 512 px / 24 sample
 render; otherwise the script uses config.py. Results are saved to renders/batch-01/
 by default (renders/batch-01-preview/ for previews). Existing PNGs are skipped
 unless OVERWRITE is true.
+
+## Motion Lab — Zero G 001
+
+Open `zero_gravity.py` as an external script in Blender and Run Script.
+The script makes a new scene with four donuts from the existing asset modules,
+a soft neutral studio, and zero gravity. A short kinematic launch supplies
+initial velocities to Blender's rigid-body solver. The dough is the rigid body;
+icing and sprinkle geometry follow it. The collision hull approximates the
+donut's outer shape (other objects cannot pass through the hole).
+
+The solver runs before playback and samples the motion into transform
+keyframes. This means the baked animation can be scrubbed and saved in a
+.blend without relying on a live physics cache. To change the physics or
+launch parameters, edit the script and rerun it. It is not a seamless loop.
+
+- Press Numpad 0 to view the camera, then Space to play the timeline.
+- Edit FPS, DURATION, MOTION_SPEED, and the per-donut recipes to experiment.
+- EEVEE is the default engine; choose CYCLES for a final render if desired.
+- By default RENDER_ANIMATION is false: the script builds the scene only.
+  Use Render > Render Animation when ready, or set RENDER_ANIMATION = True and rerun.
+- PNG output goes into renders/zero-gravity/zero-g-001/frame_0001.png and
+  onward. Use a new TAKE for changed settings; existing PNGs are skipped.
+- OUTPUT_FORMAT = "MP4" requests an H.264 movie instead, if supported by
+  the installed Blender build. PNG sequences are safer for long renders.
+- Optional conversion of the PNG sequence using FFmpeg (if installed):
+
+```sh
+ffmpeg -framerate 24 -i blender/donut-revisited/renders/zero-gravity/zero-g-001/frame_%04d.png -c:v libx264 -pix_fmt yuv420p blender/donut-revisited/renders/zero-gravity/zero-g-001/zero-g-001.mp4
+```
+
+The new scene can be saved locally with File > Save As; other scenes are not
+deleted. The render directory stays Git-ignored.
 
 ## Saving and publishing
 
