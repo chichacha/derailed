@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import bpy
 
 # Edit the bakery order here, save, then run the script in Blender.
-FLAVOURS = ["Strawberry", "Tokyo Pop", "Porcelain", "Matcha"]
+FLAVOURS = ["Strawberry", "Classic Chocolate", "Tokyo Pop", "Matcha"]
 SEEDS = [2021]
 BATCH_NAME = "batch-01"
 PREVIEW = False  # True: 512 px / 24 samples; False: use config.py
