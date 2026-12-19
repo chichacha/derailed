@@ -33,7 +33,7 @@ Preferences if desired.
 | Control | What to change |
 |---|---|
 | SEED | Reproducible dough, icing and candy variation |
-| PALETTE | Strawberry, Tokyo Pop, Porcelain or Matcha |
+| PALETTE | Strawberry, Classic Chocolate, Tokyo Pop, Porcelain or Matcha |
 | DOUGH_IRREGULARITY | Small baked-shape perturbations |
 | ICING_DRIP_STRENGTH | Set 0 for a simple icing boundary; increase for drips |
 | SPRINKLE_COUNT | Target count; very high counts may not fit |
@@ -59,8 +59,19 @@ The icing is a designed surface, not a fluid simulation.
 - `sprinkles.py` — seeded area-weighted sampling, point attributes, live Geometry Nodes
 - `studio.py` — camera, three area lights, ground and Cycles render settings
 - `build.py` — orchestrates the scene
-- `palettes.json` — four colour families (Tokyo Pop and Porcelain inspired by
+- `batch_bake.py` — renders a queue of palettes and seeds to local PNGs
+- `palettes.json` — five colour families (Tokyo Pop and Porcelain inspired by
   existing DERAILED palettes)
+
+## Batch baking
+
+Open `batch_bake.py` in Blender's Text Editor and Run Script. The default
+order contains Strawberry, Classic Chocolate, Tokyo Pop and Matcha. Porcelain
+remains available as an experimental palette. Edit FLAVOURS, SEEDS and BATCH_NAME
+in the script to change the queue. PREVIEW produces a small 512 px / 24 sample
+render; otherwise the script uses config.py. Results are saved to renders/batch-01/
+by default (renders/batch-01-preview/ for previews). Existing PNGs are skipped
+unless OVERWRITE is true.
 
 ## Saving and publishing
 
