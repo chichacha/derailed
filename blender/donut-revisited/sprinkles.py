@@ -106,7 +106,12 @@ def build_nodes(obj,cfg,materials):
         y=400-i*680
         compare=node("FunctionNodeCompare",f"Palette group {i}",1300,y)
         compare.data_type="INT";compare.operation="EQUAL"
-        link(group,compare.inputs[2]);compare.inputs[3].default_value=i
+        # Blender 4.x exposes inactive sockets as well; newer versions may
+        # expose only the active pair. Resolve the active integer sockets.
+        a = next(s for s in compare.inputs if s.name == "A" and s.type == "INT")
+        b = next(s for s in compare.inputs if s.name == "B" and s.type == "INT")
+        link(group, a)
+        b.default_value = i
         for j,(source,shape) in enumerate([(smooth_pearls.outputs["Geometry"],pearl),(smooth_rods.outputs["Geometry"],not_pearl.outputs[0])]):
             yy=y-j*320
             both=node("FunctionNodeBooleanMath","Group and shape",1510,yy);both.operation="AND"
