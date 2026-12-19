@@ -60,7 +60,7 @@ The icing is a designed surface, not a fluid simulation.
 - `studio.py` — camera, three area lights, ground and Cycles render settings
 - `build.py` — orchestrates the scene
 - `batch_bake.py` — renders a queue of palettes and seeds to local PNGs
-- `zero_gravity.py` — six-second zero-gravity motion study with baked physics
+- `zero_gravity.py` — six-second zero-gravity motion study with baked physics and Instagram presets
 - `palettes.json` — five colour families (Tokyo Pop and Porcelain inspired by
   existing DERAILED palettes)
 
@@ -90,17 +90,28 @@ launch parameters, edit the script and rerun it. It is not a seamless loop.
 
 - Press Numpad 0 to view the camera, then Space to play the timeline.
 - Edit FPS, DURATION, MOTION_SPEED, and the per-donut recipes to experiment.
+- The default is OUTPUT_PRESET = "instagram_reel", 1080 × 1920 at 30 fps
+  (180 frames for six seconds). Use "preview" for 540 × 960 at the same
+  aspect ratio. The shared OUTPUT_PRESETS dictionary is in config.py:
+  instagram_square (1080 × 1080), instagram_portrait (1080 × 1440),
+  instagram_reel (1080 × 1920), preview (540 × 960), and
+  desktop_4k (3840 × 2160).
+- The camera fits the entire baked motion with FRAME_MARGIN on each edge.
+  The launch positions are staggered for vertical composition, and remain
+  consistent across presets. The original square still builder and batch
+  bakery continue to use their existing RESOLUTION settings.
 - EEVEE is the default engine; choose CYCLES for a final render if desired.
 - By default RENDER_ANIMATION is false: the script builds the scene only.
   Use Render > Render Animation when ready, or set RENDER_ANIMATION = True and rerun.
-- PNG output goes into renders/zero-gravity/zero-g-001/frame_0001.png and
-  onward. Use a new TAKE for changed settings; existing PNGs are skipped.
+- PNG output goes into renders/zero-gravity/zero-g-001/instagram_reel-30fps/frame_0001.png
+  and onward. Preset and frame rate have separate output folders; use a new
+  TAKE for other changed settings. Existing PNGs are skipped.
 - OUTPUT_FORMAT = "MP4" requests an H.264 movie instead, if supported by
   the installed Blender build. PNG sequences are safer for long renders.
 - Optional conversion of the PNG sequence using FFmpeg (if installed):
 
 ```sh
-ffmpeg -framerate 24 -i blender/donut-revisited/renders/zero-gravity/zero-g-001/frame_%04d.png -c:v libx264 -pix_fmt yuv420p blender/donut-revisited/renders/zero-gravity/zero-g-001/zero-g-001.mp4
+ffmpeg -framerate 30 -i blender/donut-revisited/renders/zero-gravity/zero-g-001/instagram_reel-30fps/frame_%04d.png -c:v libx264 -pix_fmt yuv420p blender/donut-revisited/renders/zero-gravity/zero-g-001/instagram_reel-30fps/zero-g-001-instagram_reel-30fps.mp4
 ```
 
 The new scene can be saved locally with File > Save As; other scenes are not
