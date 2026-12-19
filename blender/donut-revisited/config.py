@@ -18,3 +18,13 @@ CYCLES_SAMPLES = 64
 DENOISE = True  # disable if your Blender build has no denoiser
 RENDER_STILL = False
 SAVE_SCENE = False
+
+# Shared output dimensions (width, height). Keep RESOLUTION above for the
+# original square still builder; motion studies select a named preset.
+OUTPUT_PRESETS = {
+    "preview": (540, 960),
+    "instagram_square": (1080, 1080),
+    "instagram_portrait": (1080, 1440),
+    "instagram_reel": (1080, 1920),
+    "desktop_4k": (3840, 2160),
+}
