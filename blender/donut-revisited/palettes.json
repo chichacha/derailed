@@ -1,0 +1,6 @@
+[
+  {"name":"Strawberry","icing":"#da82a9","background":"#e9dcd5","sprinkles":["#f7e6c8","#75c9d1","#b67ed9","#f4ca47","#f3669b","#81d5b5"]},
+  {"name":"Tokyo Pop","icing":"#f25586","background":"#18234b","sprinkles":["#f9c32a","#72dec6","#a5b8ff","#fd854f","#d8ef82","#efe0c8","#bd90e7"]},
+  {"name":"Porcelain","icing":"#eae7df","background":"#9ab7c3","sprinkles":["#12385d","#245983","#42789c","#6296ae","#477e89","#789aa5","#233f74"]},
+  {"name":"Matcha","icing":"#8ba45f","background":"#e9e2d2","sprinkles":["#f8e7c2","#bfcf8c","#647c3d","#d8a76e","#f9d7cf"]}
+]
