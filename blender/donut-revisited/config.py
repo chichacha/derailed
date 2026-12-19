@@ -1,7 +1,7 @@
 """Donut Revisited — edit these settings in Positron."""
 
 SEED = 2021
-PALETTE = "Strawberry"  # Strawberry | Tokyo Pop | Porcelain | Matcha
+PALETTE = "Strawberry"  # Strawberry | Classic Chocolate | Tokyo Pop | Porcelain | Matcha
 MAJOR_RADIUS = 1.0
 MINOR_RADIUS = 0.53
 DOUGH_IRREGULARITY = 0.035
