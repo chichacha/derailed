@@ -62,6 +62,7 @@ The icing is a designed surface, not a fluid simulation.
 - `batch_bake.py` — renders a queue of palettes and seeds to local PNGs
 - `zero_gravity.py` — six-second zero-gravity motion study with baked physics and Instagram presets
 - `sprinkle_escape.py` — choreographed contact, procedural sprinkle burst and cobalt-blue studio
+- `donut_rabbit_hole.py` — Return of the Donut: a teal portal and escaping ideas
 - `palettes.json` — five colour families (Tokyo Pop and Porcelain inspired by
   existing DERAILED palettes)
 
@@ -150,6 +151,33 @@ Optional encode after the PNG render, with FFmpeg installed:
 ```sh
 ffmpeg -framerate 30 -i blender/donut-revisited/renders/sprinkle-escape/escape-001/instagram_reel-30fps/frame_%04d.png -c:v libx264 -pix_fmt yuv420p blender/donut-revisited/renders/sprinkle-escape/escape-001/instagram_reel-30fps/escape-001.mp4
 ```
+
+## Motion Lab — Return of the Donut: Down the Rabbit Hole
+
+Open `donut_rabbit_hole.py` in Blender's Text Editor and Run Script.
+This alternate take on Sprinkle Escape uses one strawberry donut (seed
+20261219), a real opening in a matte teal floor, a recessed shaft with a
+rounded edge, and a curved teal backdrop. Side lighting creates actual
+shadows and tonal variation. The donut begins above the portal, drops and
+tumbles through the opening, and its sprinkles rise and disperse like ideas.
+The camera tilts and pushes closer as the scene progresses.
+
+The descent is animated deliberately, not a rigid-body or fluid simulation.
+The same seeded Geometry Nodes fields from sprinkle_escape.py handle candy
+release. Existing Zero G and Sprinkle Escape scripts are unchanged. The
+scene is not a seamless loop; the final shot is the empty opening and a
+drifting candy cloud, and some candy intentionally travels off-screen.
+
+- Default: seven seconds, 30 fps, 210 frames, 1080 × 1920 Reel.
+- OUTPUT_PRESET = "preview" uses 540 × 960 with the same composition.
+- Edit FLOOR_HEX, WALL_HEX, TUNNEL_HEX, FLAVOUR, SEED, RELEASE_SECONDS,
+  RELEASE_WINDOW, RELEASE_FRACTION, and BURST_SPEED for art direction.
+- RENDER_ANIMATION = False builds the scene only; switch to Layout to
+  scrub, and use Render > Render Animation when ready.
+- PNG output: renders/rabbit-hole/rabbit-hole-001/instagram_reel-30fps/
+  (or preview-30fps/). Use a new TAKE when changing creative settings.
+  OUTPUT_FORMAT = "MP4" requests H.264 if the installed Blender supports it.
+- The render and .blend files remain local and Git-ignored.
 
 ## Saving and publishing
 
