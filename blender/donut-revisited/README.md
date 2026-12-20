@@ -66,15 +66,44 @@ The icing is a designed surface, not a fluid simulation.
 - `palettes.json` — five colour families (Tokyo Pop and Porcelain inspired by
   existing DERAILED palettes)
 
-## Batch baking
+## Batch baking — teal portrait collection
 
 Open `batch_bake.py` in Blender's Text Editor and Run Script. The default
-order contains Strawberry, Classic Chocolate, Tokyo Pop and Matcha. Porcelain
-remains available as an experimental palette. Edit FLAVOURS, SEEDS and BATCH_NAME
-in the script to change the queue. PREVIEW produces a small 512 px / 24 sample
-render; otherwise the script uses config.py. Results are saved to renders/batch-01/
-by default (renders/batch-01-preview/ for previews). Existing PNGs are skipped
-unless OVERWRITE is true.
+order contains Strawberry, Classic Chocolate, Tokyo Pop and Matcha, each
+with three seeds (12 stills), using the same teal floor, camera and Cycles
+lighting. Porcelain is still available as an experimental palette.
+
+- OUTPUT_PRESET = "instagram_reel" makes 1080 × 1920 stills for the vertical
+  montage. Use "instagram_portrait" for 1080 × 1440 standalone posts.
+- BACKGROUND_HEX = "#268579" overrides each palette's backdrop; use None
+  to restore the original individual palette backgrounds.
+- SHOT = "full" centres the donut with comfortable margins. Set "closeup"
+  for an intentional cropped icing detail.
+- PREVIEW = True halves both dimensions at the selected aspect ratio and
+  uses 24 Cycles samples. PREVIEW = False uses config.py's Cycles samples.
+- Edit FLAVOURS, SEEDS and BATCH_NAME for a different collection.
+- MAKE_MP4 = True stitches the exact requested PNGs in flavour/seed order,
+  holding each for HOLD_SECONDS (default .4 seconds, 30 fps, 4.8 seconds
+  for the twelve-image order). No additional Blender animation rendering.
+  Set MAKE_MP4 = False for standalone stills like close-ups.
+- Requires FFmpeg with libx264 for the movie; it looks on PATH and in the
+  usual Homebrew locations, or set FFMPEG_PATH. If unavailable or encoding
+  fails, all PNGs and the ordered slideshow.ffconcat remain on disk.
+- Output: renders/batch-02-teal/instagram_reel/full/ (full-preview for
+  previews, closeup for close-ups). Old batch-01 renders are untouched.
+  Existing PNGs are skipped unless OVERWRITE = True. Use a fresh BATCH_NAME
+  for changed camera, lighting, material or other creative settings.
+  Resolution mismatches in existing PNGs raise an error rather than mixing
+  incompatible frames. The MP4 is regenerated from the current order.
+
+For an installed FFmpeg, run from the output folder to encode manually:
+
+```sh
+ffmpeg -f concat -safe 0 -i slideshow.ffconcat -vf "fps=30,format=yuv420p" -c:v libx264 -crf 18 -movflags +faststart donut-slideshow.mp4
+```
+
+The automatic encoder caps the movie at the exact requested number of frames.
+The manifest repeats the last still so its duration is honored.
 
 ## Motion Lab — Zero G 001
 
