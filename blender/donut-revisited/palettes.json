@@ -3,5 +3,14 @@
   {"name":"Tokyo Pop","icing":"#f25586","background":"#18234b","sprinkles":["#f9c32a","#72dec6","#a5b8ff","#fd854f","#d8ef82","#efe0c8","#bd90e7"]},
   {"name":"Porcelain","icing":"#eae7df","background":"#9ab7c3","sprinkles":["#12385d","#245983","#42789c","#6296ae","#477e89","#789aa5","#233f74"]},
   {"name":"Matcha","icing":"#8ba45f","background":"#e9e2d2","sprinkles":["#f8e7c2","#bfcf8c","#647c3d","#d8a76e","#f9d7cf"]},
-  {"name":"Classic Chocolate","icing":"#63351f","background":"#e9dcd5","sprinkles":["#f7e6c8","#ef5d68","#f4ca47","#75c9d1","#81d5b5","#b67ed9"]}
+  {"name":"Classic Chocolate","icing":"#63351f","background":"#e9dcd5","sprinkles":["#f7e6c8","#ef5d68","#f4ca47","#75c9d1","#81d5b5","#b67ed9"]},
+  {"name":"Vanilla Glaze","icing":"#f0dec0","background":"#e9dcd5","sprinkles":["#fff4e4"],"decoration":{"count":0},"finish":{"roughness":0.32,"coat":0.18}},
+  {"name":"Maple Glaze","icing":"#b77940","background":"#e9dcd5","sprinkles":["#e4b47a"],"decoration":{"count":0},"finish":{"roughness":0.3,"coat":0.22}},
+  {"name":"Lemon","icing":"#f4d568","background":"#e9dcd5","sprinkles":["#fff4d7","#f7e59c","#e9a82e"],"decoration":{"count":220,"style":"rods"},"finish":{"roughness":0.36,"coat":0.16}},
+  {"name":"Blueberry","icing":"#7163a5","background":"#e9dcd5","sprinkles":["#bfa8dc","#dce4ef","#464472","#ece3cd"],"decoration":{"count":200,"style":"pearls","radius":0.027},"finish":{"roughness":0.34,"coat":0.15}},
+  {"name":"Raspberry","icing":"#c94669","background":"#e9dcd5","sprinkles":["#ffe3dc","#961b48","#f69caa"],"decoration":{"count":220,"style":"rods"},"finish":{"roughness":0.34,"coat":0.16}},
+  {"name":"Salted Caramel","icing":"#dca254","background":"#e9dcd5","sprinkles":["#fff3dd","#f8e4c6"],"decoration":{"count":120,"style":"pearls","radius":0.012},"finish":{"roughness":0.31,"coat":0.2}},
+  {"name":"Cookies & Cream","icing":"#f3ead7","background":"#e9dcd5","sprinkles":["#352520","#503c33","#76574c"],"decoration":{"count":380,"style":"pearls","radius":0.023},"finish":{"roughness":0.43,"coat":0.08,"bump":0.13}},
+  {"name":"Birthday Cake","icing":"#fff0e5","background":"#e9dcd5","sprinkles":["#e95e64","#f2c239","#62b9db","#99bc68","#b384d5","#f594bb"],"decoration":{"count":620,"style":"mixed"},"finish":{"roughness":0.36,"coat":0.13}},
+  {"name":"Cinnamon Sugar","icing":"#b98a61","background":"#e9dcd5","sprinkles":["#e9c6a0","#f0d4af","#925c36","#c68c56"],"decoration":{"count":850,"style":"pearls","radius":0.01},"finish":{"roughness":0.67,"coat":0,"bump":0.28}}
 ]
