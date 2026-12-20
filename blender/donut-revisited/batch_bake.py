@@ -5,6 +5,7 @@ All PNGs, the ordered slideshow manifest and optional MP4 stay Git-ignored.
 """
 import importlib
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -15,9 +16,15 @@ import bpy
 from mathutils import Vector
 
 # The bakery order. Same camera, lighting and background for every recipe.
-FLAVOURS = ["Strawberry", "Classic Chocolate", "Tokyo Pop", "Matcha"]
-SEEDS = [2021, 2022, 20261219]
-BATCH_NAME = "batch-02-teal"
+FLAVOURS = [
+    "Strawberry", "Classic Chocolate", "Matcha",
+    "Vanilla Glaze", "Maple Glaze", "Lemon",
+    "Blueberry", "Raspberry", "Salted Caramel",
+    "Cookies & Cream", "Birthday Cake", "Cinnamon Sugar",
+]
+SEEDS = [20261219]               # one of each; extra seeds make extra dozens
+BATCH_NAME = "batch-03-dozen"
+USE_FLAVOUR_DECORATIONS = True  # recipe-specific toppings and glaze finish
 OUTPUT_PRESET = "instagram_reel"  # 1080x1920; or instagram_portrait (1080x1440)
 BACKGROUND_HEX = "#268579"       # shared teal; None uses each palette's background
 SHOT = "full"                    # full | closeup
@@ -41,18 +48,51 @@ for module in (config, donut_surface, materials, dough, icing, sprinkles, studio
     importlib.reload(module)
 
 
+def flavour_icing(palette, use_recipe):
+    """Vary the glaze finish without changing the original shared materials."""
+    mat = materials.icing(palette)
+    recipe = palette.get("finish", {}) if use_recipe else {}
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if "roughness" in recipe:
+        bsdf.inputs["Roughness"].default_value = recipe["roughness"]
+    if "coat" in recipe:
+        bsdf.inputs["Coat Weight"].default_value = recipe["coat"]
+    if recipe.get("bump", 0) > 0:
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        coords = nodes.new("ShaderNodeTexCoord")
+        noise = nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 85
+        noise.inputs["Detail"].default_value = 2
+        bump = nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = recipe["bump"]
+        bump.inputs["Distance"].default_value = .012
+        links.new(coords.outputs["Object"], noise.inputs["Vector"])
+        links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
 def bake_scene(cfg):
     """Build the original donut recipe in a consistent teal portrait studio."""
     palette = dict(materials.read_palette(cfg.PALETTE))
     if cfg.BACKGROUND_HEX is not None:
         palette["background"] = cfg.BACKGROUND_HEX
+    if USE_FLAVOUR_DECORATIONS:
+        recipe = palette.get("decoration", {})
+        for key, setting in [("count","SPRINKLE_COUNT"), ("style","SPRINKLE_STYLE"),
+                             ("radius","SPRINKLE_RADIUS")]:
+            if key in recipe:
+                setattr(cfg, setting, recipe[key])
     surface = donut_surface.DonutSurface(cfg)
     scene = studio.new_scene()
     scene["palette"] = cfg.PALETTE
     scene["seed"] = cfg.SEED
     dough_obj = dough.build(scene, surface, materials.dough())
-    icing.build(scene, surface, materials.icing(palette))
-    _, count = sprinkles.build(scene, surface, cfg, materials.sprinkles(palette))
+    icing.build(scene, surface, flavour_icing(palette, USE_FLAVOUR_DECORATIONS))
+    # Glazed classics are intentionally bare, not missing geometry.
+    count = 0
+    if cfg.SPRINKLE_COUNT > 0:
+        _, count = sprinkles.build(scene, surface, cfg, materials.sprinkles(palette))
     studio.setup(scene, cfg, palette, min(v.co.z for v in dough_obj.data.vertices) - .002)
     scene["sprinkle_count"] = count
     scene["shot"] = cfg.SHOT
@@ -176,7 +216,7 @@ def main(flavours=None, seeds=None, preview=PREVIEW, output_root=None,
         raise ValueError("Sprinkle count must be nonnegative and dimensions positive.")
     paths = []
     for index, (flavour, seed) in enumerate(orders, 1):
-        slug = flavour.lower().replace(" ", "-")
+        slug = re.sub(r"[^a-z0-9]+", "-", flavour.lower()).strip("-")
         path = folder/f"donut-{slug}-{seed}.png"
         paths.append(path)
         if path.exists() and not OVERWRITE:
