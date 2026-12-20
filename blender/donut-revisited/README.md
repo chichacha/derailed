@@ -33,7 +33,7 @@ Preferences if desired.
 | Control | What to change |
 |---|---|
 | SEED | Reproducible dough, icing and candy variation |
-| PALETTE | Strawberry, Classic Chocolate, Tokyo Pop, Porcelain or Matcha |
+| PALETTE | Any named palette in palettes.json |
 | DOUGH_IRREGULARITY | Small baked-shape perturbations |
 | ICING_DRIP_STRENGTH | Set 0 for a simple icing boundary; increase for drips |
 | SPRINKLE_COUNT | Target count; very high counts may not fit |
@@ -59,19 +59,41 @@ The icing is a designed surface, not a fluid simulation.
 - `sprinkles.py` — seeded area-weighted sampling, point attributes, live Geometry Nodes
 - `studio.py` — camera, three area lights, ground and Cycles render settings
 - `build.py` — orchestrates the scene
-- `batch_bake.py` — renders a queue of palettes and seeds to local PNGs
+- `batch_bake.py` — renders a queue of flavour recipes and seeds to local PNGs
 - `zero_gravity.py` — six-second zero-gravity motion study with baked physics and Instagram presets
 - `sprinkle_escape.py` — choreographed contact, procedural sprinkle burst and cobalt-blue studio
 - `donut_rabbit_hole.py` — Return of the Donut: a teal portal and escaping ideas
-- `palettes.json` — five colour families (Tokyo Pop and Porcelain inspired by
+- `palettes.json` — fourteen colour families (Tokyo Pop and Porcelain inspired by
   existing DERAILED palettes)
 
-## Batch baking — teal portrait collection
+## Batch baking — a dozen donuts
 
 Open `batch_bake.py` in Blender's Text Editor and Run Script. The default
-order contains Strawberry, Classic Chocolate, Tokyo Pop and Matcha, each
-with three seeds (12 stills), using the same teal floor, camera and Cycles
-lighting. Porcelain is still available as an experimental palette.
+order is one of each of twelve flavours, using the same teal floor, camera
+and Cycles lighting.
+
+| Flavour | Decoration |
+|---|---|
+| Strawberry | Pastel sprinkles |
+| Classic Chocolate | Original chocolate recipe |
+| Matcha | Original matcha recipe |
+| Vanilla Glaze | Plain glaze |
+| Maple Glaze | Plain maple glaze |
+| Lemon | Yellow and white sprinkles |
+| Blueberry | Purple and white pearls |
+| Raspberry | Berry and cream sprinkles |
+| Salted Caramel | Small salt-like pearls |
+| Cookies & Cream | Dark cookie-like pearls |
+| Birthday Cake | Mixed rainbow sprinkles |
+| Cinnamon Sugar | Fine sugar-like granules and matte coating |
+
+Tokyo Pop and Porcelain remain available for custom orders.
+With SEEDS = [20261219], the batch makes twelve donuts. Each additional seed
+adds a complete dozen, in flavour/seed order. Set USE_FLAVOUR_DECORATIONS =
+False to use the original shared sprinkle controls instead. The optional
+decoration and finish recipes in palettes.json customize the count, style,
+radius and icing shader for batch renders. Salt, cookie bits and cinnamon
+sugar are stylized approximations using the existing procedural geometry.
 
 - OUTPUT_PRESET = "instagram_reel" makes 1080 × 1920 stills for the vertical
   montage. Use "instagram_portrait" for 1080 × 1440 standalone posts.
@@ -89,8 +111,8 @@ lighting. Porcelain is still available as an experimental palette.
 - Requires FFmpeg with libx264 for the movie; it looks on PATH and in the
   usual Homebrew locations, or set FFMPEG_PATH. If unavailable or encoding
   fails, all PNGs and the ordered slideshow.ffconcat remain on disk.
-- Output: renders/batch-02-teal/instagram_reel/full/ (full-preview for
-  previews, closeup for close-ups). Old batch-01 renders are untouched.
+- Output: renders/batch-03-dozen/instagram_reel/full/ (full-preview for
+  previews, closeup for close-ups). Previous batches are untouched.
   Existing PNGs are skipped unless OVERWRITE = True. Use a fresh BATCH_NAME
   for changed camera, lighting, material or other creative settings.
   Resolution mismatches in existing PNGs raise an error rather than mixing
@@ -104,6 +126,11 @@ ffmpeg -f concat -safe 0 -i slideshow.ffconcat -vf "fps=30,format=yuv420p" -c:v 
 
 The automatic encoder caps the movie at the exact requested number of frames.
 The manifest repeats the last still so its duration is honored.
+
+All twelve recipes were tested with a small 180 × 320 Cycles render in Blender
+4.3.2 (8 samples, denoising off), and the resulting slideshow was verified at
+30 fps and 4.8 seconds. Final-resolution renders and Blender 5.3 were not
+tested directly.
 
 ## Motion Lab — Zero G 001
 
