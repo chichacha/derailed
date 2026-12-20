@@ -169,6 +169,42 @@ Tested in Blender 4.3.2 at 1080 × 1440 (exploded, 64 Cycles samples,
 denoising disabled) and 540 × 720 (assembled). Blender 5.3 was not
 available for direct testing.
 
+## Donut Family — a knolling plate
+
+Open `donut_family.py` as an external script and Run Script. This is a
+separate portrait scene with six different modeled forms, not six palette
+changes on one torus. `family_shapes.py` contains the reusable builders.
+
+| Shape | Geometry |
+|---|---|
+| glazed_ring | Existing irregular parametric torus, glazed shader |
+| french_cruller | Twisted periodic fluting on a toroidal surface |
+| jelly_filled | Closed flattened bun with a dimple and exposed jam plug |
+| old_fashioned | Scalloped cake torus, recessed caramelized crease |
+| maple_bar | Rounded superellipse bun and separate frosting surface |
+| twist | Pair of capped tubular helical sweeps |
+
+- Default: 1080 × 1440 Instagram portrait, 2 columns by 3 rows, Cycles,
+  overhead orthographic camera and editable typography.
+- LAYOUT = "single", SINGLE_SHAPE = "french_cruller" isolates one model.
+- Edit SHAPES, CRULLER_FLUTES, CRULLER_DEPTH, TWIST_TURNS and SEED.
+- TITLE_FONT and LABEL_FONT accept paths (relative to script or absolute).
+- PREVIEW = True uses half resolution and 24 samples.
+- RENDER_STILL = True writes to renders/donut-family/family-001/.
+  Otherwise build only, then press F12 to render.
+- SAVE_SCENE = True saves an editable .blend in scenes/ without overwriting.
+- Each type is isolated in its own Outliner collection for manual editing.
+
+The models are stylized mathematical approximations. Glaze and powdered
+sugar are shaders rather than simulations; the jelly plug shows a filling
+at the surface, not a modeled internal cavity. The twist strands overlap
+intentionally and are not fused into one solid. Relative sizes are
+illustrative rather than measured. The existing bakery and anatomy scripts
+are unchanged.
+
+Tested in Blender 4.3.2 with a six-object Cycles portrait preview; denoising
+was disabled on the test machine. Blender 5.3 was not tested directly.
+
 ## Motion Lab — Zero G 001
 
 Open `zero_gravity.py` as an external script in Blender and Run Script.
