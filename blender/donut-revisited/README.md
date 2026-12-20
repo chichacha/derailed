@@ -61,6 +61,7 @@ The icing is a designed surface, not a fluid simulation.
 - `build.py` — orchestrates the scene
 - `batch_bake.py` — renders a queue of palettes and seeds to local PNGs
 - `zero_gravity.py` — six-second zero-gravity motion study with baked physics and Instagram presets
+- `sprinkle_escape.py` — choreographed contact, procedural sprinkle burst and cobalt-blue studio
 - `palettes.json` — five colour families (Tokyo Pop and Porcelain inspired by
   existing DERAILED palettes)
 
@@ -116,6 +117,39 @@ ffmpeg -framerate 30 -i blender/donut-revisited/renders/zero-gravity/zero-g-001/
 
 The new scene can be saved locally with File > Save As; other scenes are not
 deleted. The render directory stays Git-ignored.
+
+## Motion Lab — Sprinkle Escape 001
+
+Open `sprinkle_escape.py` as an external script in Blender and Run Script.
+Two seeded donuts approach, touch at the choreographed impact (2 seconds),
+and recoil as their sprinkles release into a cobalt-blue studio. The sprinkle
+point mesh retains the original candy shape, scale and material group.
+Geometry Nodes uses the scene frame, a per-sprinkle release frame, launch
+velocity, and spin to switch from attached to airborne candy and move it
+through space. The release is scripted, not a collision detector or granular
+physics solver; the slowing is an artistic drag control, and candy can drift
+out of frame. No simulation cache is needed; scrub to any frame.
+
+- FPS = 30, DURATION = 6, OUTPUT_PRESET = "instagram_reel" (1080 × 1920).
+- Use OUTPUT_PRESET = "preview" for 540 × 960 testing.
+- Edit IMPACT_SECONDS, RELEASE_WINDOW, RELEASE_FRACTION, BURST_SPEED, DRAG,
+  BACKGROUND_HEX, FLAVOURS and SEEDS to explore the motion.
+- The default build does not render. Switch to Layout, enter the camera
+  view, then play or scrub. Timeline markers identify the narrative beats.
+- EEVEE is the default; choose CYCLES for final rendering if desired.
+- Set RENDER_ANIMATION = True or select Render > Render Animation.
+  OUTPUT_FORMAT = "PNG" saves to
+  renders/sprinkle-escape/escape-001/instagram_reel-30fps/frame_0001.png
+  and onward; change TAKE when rendering a revised version.
+  MP4 requests an H.264 movie if supported by the installed Blender build.
+- The sample counts for the default configuration are 960 initial candy
+  instances, of which 933 release (the fraction is probabilistic and seeded).
+
+Optional encode after the PNG render, with FFmpeg installed:
+
+```sh
+ffmpeg -framerate 30 -i blender/donut-revisited/renders/sprinkle-escape/escape-001/instagram_reel-30fps/frame_%04d.png -c:v libx264 -pix_fmt yuv420p blender/donut-revisited/renders/sprinkle-escape/escape-001/instagram_reel-30fps/escape-001.mp4
+```
 
 ## Saving and publishing
 
