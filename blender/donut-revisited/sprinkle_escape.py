@@ -22,7 +22,43 @@ RELEASE_WINDOW = .20        # sprinkle release spreads over this many seconds
 RELEASE_FRACTION = .96      # small percentage stays on the icing
 BURST_SPEED = 1.0          # multiplier for the candy launch velocity
 DRAG = .65                 # stylized slowing of the airborne candy
+# "captured" reproduces the manually edited Principled BSDF from Blender.
+# "emission" restores the original flat cobalt background (BACKGROUND_HEX).
+BACKDROP_SHADER = "captured"
 BACKGROUND_HEX = "#263ab5"
+# Blender socket colors are scene-linear RGBA, not sRGB hex values.
+# Preserve the captured values directly to avoid a second color conversion.
+BACKDROP_PRINCIPLED = {
+    "Base Color": (0.34050649404525757, 0.7988739013671875, 0.5522159934043884, 1.0),
+    "Metallic": 0.0,
+    "Roughness": 0.5,
+    "IOR": 1.5,
+    "Alpha": 1.0,
+    "Thin Wall": False,
+    "Diffuse Roughness": 0.376963347196579,
+    "Subsurface Weight": 0.0,
+    "Subsurface Radius": (6.899999618530273, 0.20000000298023224, 0.10000000149011612),
+    "Subsurface Scale": 0.004999999888241291,
+    "Subsurface Anisotropy": 0.0,
+    "Specular IOR Level": 0.5,
+    "Specular Tint": (1.0, 1.0, 1.0, 1.0),
+    "Anisotropic": 0.0,
+    "Anisotropic Rotation": 0.0,
+    "Transmission Weight": 0.0,
+    "Transmission Dispersion Scale": 0.0,
+    "Transmission Dispersion Abbe Number": 20.0,
+    "Coat Weight": 0.0,
+    "Coat Roughness": 0.029999999329447746,
+    "Coat IOR": 1.5,
+    "Coat Tint": (1.0, 1.0, 1.0, 1.0),
+    "Sheen Weight": 0.08376963436603546,
+    "Sheen Roughness": 0.5,
+    "Sheen Tint": (1.0, 0.27659571170806885, 0.056465111672878265, 1.0),
+    "Emission Color": (1.0, 0.2769416272640228, 0.21616113185882568, 1.0),
+    "Emission Strength": 0.49999988079071045,
+    "Thin Film Thickness": 0.0,
+    "Thin Film IOR": 1.3300000429153442,
+}
 FLAVOURS = ["Strawberry", "Classic Chocolate"]
 SEEDS = [2021, 2022]
 OUTPUT_PRESET = "instagram_reel"
@@ -211,6 +247,40 @@ def release_candy(scene, body, attached, cfg, candy_materials, impact, end):
     print(f"{cfg.PALETTE}: {escaped}/{count} candy pieces escape", flush=True)
 
 
+def backdrop_material():
+    """Build either the captured lit surface or the original flat emission."""
+    if BACKDROP_SHADER not in ("captured", "emission"):
+        raise ValueError("BACKDROP_SHADER must be 'captured' or 'emission'")
+    captured = BACKDROP_SHADER == "captured"
+    mat = bpy.data.materials.new(
+        "Backdrop | mint + coral" if captured else "Cobalt | emission"
+    )
+    mat.use_nodes = True
+    tree = mat.node_tree
+    tree.nodes.clear()
+    out = tree.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (340, 0)
+    if captured:
+        shader = tree.nodes.new("ShaderNodeBsdfPrincipled")
+        mat.diffuse_color = BACKDROP_PRINCIPLED["Base Color"]
+        for name, value in BACKDROP_PRINCIPLED.items():
+            socket = shader.inputs.get(name)
+            if socket is None:
+                # Principled socket availability differs between Blender releases.
+                print(f"Backdrop: unsupported socket {name!r} in Blender "
+                      f"{bpy.app.version_string}; skipped", flush=True)
+                continue
+            socket.default_value = value
+        output = shader.outputs["BSDF"]
+    else:
+        shader = tree.nodes.new("ShaderNodeEmission")
+        shader.inputs["Color"].default_value = materials.linear_rgba(BACKGROUND_HEX)
+        mat.diffuse_color = shader.inputs["Color"].default_value
+        output = shader.outputs[0]
+    tree.links.new(output, out.inputs["Surface"])
+    return mat
+
+
 def setup_studio(scene, resolution, impact, end, scale):
     # Camera slowly pushes in at impact, then pulls back for the burst.
     cam = bpy.data.cameras.new("Escape camera")
@@ -230,24 +300,17 @@ def setup_studio(scene, resolution, impact, end, scale):
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Strength"].default_value = .3
     scene.world = world
-    mesh = bpy.data.meshes.new("Cobalt backdrop")
+    name = "Mint + coral backdrop" if BACKDROP_SHADER == "captured" else "Cobalt backdrop"
+    mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([(-80,9,-80),(80,9,-80),(80,9,80),(-80,9,80)], [], [(0,1,2,3)])
     mesh.update()
-    back = bpy.data.objects.new("Cobalt backdrop", mesh)
+    back = bpy.data.objects.new(name, mesh)
     scene.collection.objects.link(back)
-    mat = bpy.data.materials.new("Cobalt | emission")
-    mat.use_nodes = True
-    nodes = mat.node_tree.nodes
-    nodes.clear()
-    emission = nodes.new("ShaderNodeEmission")
-    emission.inputs["Color"].default_value = materials.linear_rgba(BACKGROUND_HEX)
-    out = nodes.new("ShaderNodeOutputMaterial")
-    mat.node_tree.links.new(emission.outputs[0], out.inputs["Surface"])
-    mesh.materials.append(mat)
+    mesh.materials.append(backdrop_material())
     studio.area(scene,"Escape | key",(-4,-7,6),850,4,(1,.93,.88),(0,0,0))
     studio.area(scene,"Escape | fill",(5,-5,-2),400,5,(.86,.93,1),(0,0,0))
     studio.area(scene,"Escape | rim",(1,3,6),950,4,(1,.95,.90),(0,0,0))
-    # Standard keeps the cobalt saturated instead of flattening it with AgX.
+    # Retain the original color management for consistent comparisons.
     scene.view_settings.view_transform = "Standard"
     scene.render.film_transparent = False
     scene.render.resolution_x, scene.render.resolution_y = resolution
