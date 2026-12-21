@@ -340,7 +340,7 @@ decoration and animation. Keep the first render simple and enjoy it.
 
 Open `donut_composer.py` as an external file in Blender's Text Editor and run it. The
 default study creates a dozen doughnuts arranged clockwise in a colour wheel;
-each has a different icing hue and a deliberately bolder, seeded decoration.
+each has a different icing hue and editable piped cream stripes.
 Everything is generated in a fresh scene and each specimen has its own named
 collection and transform parent, so you can move or rotate it manually.
 
@@ -349,9 +349,30 @@ collection and transform parent, so you can move or rotate it manually.
 | `LAYOUT` | `wheel`, `knolling`, `honeycomb`, `spiral` |
 | `PALETTE_MODE` | `wheel`, `analogous`, `monochrome`, `triadic`, `flavours`, `custom` |
 | `ACCENT_RULE` | `complementary`, `analogous`, `monochrome`, `confetti`, `recipe`, `custom` |
-| `DECORATION_STYLE` | `sampler` (one shape family per specimen), `mixed`, `pearls`, `rings`, `tiles`, `petals`, `shards`, `rods`, `sprinkles`, `none` |
+| `DECORATION_STYLE` | `sampler` (one shape family per specimen), `mixed`, `pearls`, `rings`, `tiles`, `petals`, `shards`, `rods`, `sprinkles`, `stripes`, `none` |
 
 Suggested experiments:
+
+```python
+# Piped icing graphic study (the new default)
+LAYOUT = "wheel"
+PALETTE_MODE = "wheel"
+DECORATION_STYLE = "stripes"
+STRIPE_COUNT = 7
+STRIPE_RADIUS = .055
+STRIPE_ANGLE = 35
+STRIPE_WAVE = .025
+STRIPE_COLOUR_RULE = "cream"
+```
+
+Use `STRIPE_WAVE = 0` for straight parallel lines, or `.10` for wavy drizzle.
+Use `STRIPE_COLOUR_RULE = "accent"` for the first accent colour, `"alternating"`
+for multiple accents, or `"custom"` with `STRIPE_HEX` for a specific hex colour.
+Each stroke is ray-projected onto the icing mesh and split where it encounters
+the hole or leaves the surface. The paths are tapered, bevelled Blender curves
+that can be edited separately. `STRIPE_COUNT` is the number of parallel lines,
+not the number of resulting disconnected curve segments; the JSON records both.
+
 
 ```python
 # A geometric colour study

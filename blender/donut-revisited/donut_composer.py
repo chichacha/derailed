@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 # ---------------------------------------------------------------------------
 # Creative controls — change these in Positron, then re-run in Blender.
@@ -42,13 +43,21 @@ ACCENT_RULE = "complementary"      # complementary | analogous | monochrome | co
 CUSTOM_ACCENT_HEX = ["#12385D", "#477E89", "#829EB1"]
 
 # Decoration: sampler | mixed | pearls | rings | tiles | petals | shards |
-# rods | sprinkles | none. Sampler rotates one large shape family per donut.
-DECORATION_STYLE = "sampler"
+# rods | sprinkles | stripes | none. Sampler rotates one shape family per donut.
+DECORATION_STYLE = "stripes"
 DECORATION_COUNT = 18             # requested per donut, fewer if space is tight
 DECORATION_RADIUS = .18           # large ornaments, in Blender units
 DECORATION_GAP = .035             # minimum conservative gap between ornaments
 DECORATION_VARIATION = .20        # +/- proportion of ornament size
 SPRINKLE_COUNT = 480              # only for decoration style "sprinkles"
+
+# Piped icing: parallel curves projected onto the real glazed surface.
+STRIPE_COUNT = 7                  # parallel lines before the hole splits them
+STRIPE_RADIUS = .055              # round piping radius; .08 for bold ribbons
+STRIPE_ANGLE = 35                 # degrees from horizontal in a top view
+STRIPE_WAVE = .025                # 0 = straight; .10 = playful drizzle
+STRIPE_COLOUR_RULE = "cream"       # cream | accent | alternating | custom
+STRIPE_HEX = "#63351F"             # used when STRIPE_COLOUR_RULE = "custom"
 
 # Studio and output.
 BACKGROUND_HEX = "#F4EBDD"         # try #28685E or #F2A8BC
@@ -59,7 +68,7 @@ CYCLES_SAMPLES = 64
 DENOISE = True
 PREVIEW = True                    # half-resolution at 24 samples
 RENDER_STILL = False              # F12 manually, or True to write PNG + recipe
-TAKE = "colour-wheel-001"
+TAKE = "striped-wheel-001"
 OVERWRITE = False                 # keep existing renders
 # ---------------------------------------------------------------------------
 
@@ -85,12 +94,20 @@ def validate():
         raise ValueError("Unknown PALETTE_MODE.")
     if ACCENT_RULE not in ("complementary", "analogous", "monochrome", "confetti", "recipe", "custom"):
         raise ValueError("Unknown ACCENT_RULE.")
-    if DECORATION_STYLE not in (*ORNAMENTS, "sampler", "mixed", "sprinkles", "none"):
+    if DECORATION_STYLE not in (*ORNAMENTS, "sampler", "mixed", "sprinkles", "stripes", "none"):
         raise ValueError("Unknown DECORATION_STYLE.")
     if (not 0 <= SIZE_VARIATION < .5 or not 0 <= DECORATION_VARIATION < .8
             or DECORATION_RADIUS <= 0 or min(EDGE_GAP, DECORATION_GAP) < 0
             or DECORATION_COUNT < 0 or SPRINKLE_COUNT < 0):
         raise ValueError("Check scale variation, radius, count and gap controls.")
+    if not 1 <= STRIPE_COUNT <= 24 or STRIPE_RADIUS <= 0 or STRIPE_WAVE < 0:
+        raise ValueError("Choose 1–24 stripes, positive radius, and nonnegative wave.")
+    if STRIPE_COLOUR_RULE not in ("cream", "accent", "alternating", "custom"):
+        raise ValueError("Unknown STRIPE_COLOUR_RULE.")
+    if STRIPE_COUNT > 1 and DECORATION_STYLE == "stripes":
+        stripe_spacing = 2*(config.MAJOR_RADIUS+config.MINOR_RADIUS+.12)*.83/(STRIPE_COUNT-1)
+        if 2*STRIPE_RADIUS >= stripe_spacing:
+            raise ValueError("Stripes overlap; reduce radius or stripe count.")
     if not 0 <= SATURATION <= 1 or not 0 <= LIGHTNESS <= 1:
         raise ValueError("SATURATION and LIGHTNESS must be between zero and one.")
     if not 10 <= CAMERA_ELEVATION <= 90 or CAMERA_MARGIN < 1.05:
@@ -105,7 +122,7 @@ def validate():
         raise ValueError("TAKE must be a single folder-safe filename.")
     if ACCENT_RULE == "custom" and not CUSTOM_ACCENT_HEX:
         raise ValueError("Add at least one custom accent hex color.")
-    for hexcode in [BACKGROUND_HEX, *CUSTOM_ICING_HEX, *CUSTOM_ACCENT_HEX]:
+    for hexcode in [BACKGROUND_HEX, STRIPE_HEX, *CUSTOM_ICING_HEX, *CUSTOM_ACCENT_HEX]:
         if len(hexcode) != 7 or not hexcode.startswith("#"):
             raise ValueError("Use #RRGGBB hex codes.")
         int(hexcode[1:], 16)
@@ -329,6 +346,94 @@ def place_ornaments(surface, cfg, style, candy_mats, scene):
     return obj,len(placed)
 
 
+def pipe_stripes(glaze, cfg, palette, scene):
+    """Ray-project parallel icing strokes onto the glaze and split at the hole.
+
+    Each uninterrupted run is a bevelled 3D curve. The curve is editable
+    independently of the glaze, and joins the existing specimen parent.
+    """
+    mesh = glaze.data
+    bvh = BVHTree.FromPolygons([v.co.copy() for v in mesh.vertices],
+                               [tuple(p.vertices) for p in mesh.polygons])
+    curve = bpy.data.curves.new("Piped icing | stripe paths", "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = STRIPE_RADIUS
+    curve.bevel_resolution = 4
+    curve.use_fill_caps = True
+    if STRIPE_COLOUR_RULE == "cream":
+        colours = ["#FFF5E1"]
+    elif STRIPE_COLOUR_RULE == "custom":
+        colours = [STRIPE_HEX]
+    elif STRIPE_COLOUR_RULE == "accent":
+        colours = palette["sprinkles"][:1]
+    else:
+        colours = palette["sprinkles"]
+    for i, colour in enumerate(colours):
+        mat, shader = materials.base(f"Piped icing | {i+1} | {colour}", colour, .34)
+        shader.inputs["Coat Weight"].default_value = .14
+        curve.materials.append(mat)
+    angle = math.radians(STRIPE_ANGLE)
+    along = Vector((math.cos(angle), math.sin(angle), 0))
+    across = Vector((-math.sin(angle), math.cos(angle), 0))
+    radius = cfg.MAJOR_RADIUS + cfg.MINOR_RADIUS + .12
+    half_span = radius * .83
+    sample_count = max(100, math.ceil(2*(radius+.13)/.016))
+    rng = random.Random(cfg.SEED+614)
+    phase = rng.uniform(0, TAU)
+    segments = 0
+    actual_lines = 0
+
+    def write_run(run, index):
+        # Do not turn a few isolated hits at the edge into tiny icing dots.
+        if len(run) < 4:
+            return False
+        spline = curve.splines.new("POLY")
+        spline.points.add(len(run)-1)
+        distance = [0.]
+        for a,b in zip(run,run[1:]):
+            distance.append(distance[-1]+(b-a).length)
+        if distance[-1] < STRIPE_RADIUS * 2:
+            curve.splines.remove(spline)
+            return False
+        for k,(point,co) in enumerate(zip(spline.points,run)):
+            point.co = (*co,1)
+            # Smoothly taper the physical ends of the icing.
+            end = min(distance[k],distance[-1]-distance[k])
+            point.radius = .18 + .82*min(1,end/(STRIPE_RADIUS*1.6))
+        spline.material_index = index % len(colours)
+        return True
+
+    for i in range(STRIPE_COUNT):
+        offset = 0 if STRIPE_COUNT == 1 else -half_span+2*half_span*i/(STRIPE_COUNT-1)
+        run = []
+        before = segments
+        for j in range(sample_count+1):
+            t = -radius-.13 + 2*(radius+.13)*j/sample_count
+            ripple = STRIPE_WAVE*math.sin(t/radius*math.pi*2+phase)
+            xy = along*t + across*(offset+ripple)
+            hit, normal, _, _ = bvh.ray_cast(Vector((xy.x,xy.y,radius*3)),Vector((0,0,-1)),radius*6)
+            # Vertical rays miss the hole. Restrict steep walls so icing
+            # drapes visibly over the top but never bridges empty space.
+            if hit is not None and normal.z > .12:
+                p = hit + normal*(STRIPE_RADIUS*.62)
+                if run and (p-run[-1]).length > STRIPE_RADIUS*2.2:
+                    segments += int(write_run(run,i))
+                    run = []
+                run.append(p)
+            else:
+                segments += int(write_run(run,i))
+                run = []
+        segments += int(write_run(run,i))
+        actual_lines += int(segments > before)
+    obj = bpy.data.objects.new("03 | Piped icing stripes",curve)
+    scene.collection.objects.link(obj)
+    obj["decoration_style"] = "stripes"
+    obj["decoration_count"] = segments
+    obj["stripe_lines"] = actual_lines
+    obj["stripe_colours"] = ", ".join(colours)
+    return obj,segments
+
+
 def move_to(obj, collection):
     for old in list(obj.users_collection):
         old.objects.unlink(obj)
@@ -344,7 +449,8 @@ def build():
     rotations = [math.radians(rng.uniform(-ROTATION_VARIATION,ROTATION_VARIATION)) for _ in scales]
     # Conservative footprint includes irregular dough, glaze, and large candy.
     footprint = (config.MAJOR_RADIUS+config.MINOR_RADIUS+.18
-                 + 1.2*DECORATION_RADIUS*(1+DECORATION_VARIATION))*max(scales)
+                 + (2*STRIPE_RADIUS if DECORATION_STYLE == "stripes"
+                    else 1.2*DECORATION_RADIUS*(1+DECORATION_VARIATION)))*max(scales)
     positions = arrange(DONUT_COUNT,2*footprint+EDGE_GAP)
     shared_dough = materials.dough()
     records = []
@@ -365,7 +471,10 @@ def build():
         glaze = icing.build(scene,surface,materials.icing(palette))
         objects = [body,glaze]
         placed = 0
-        if style != "none":
+        if style == "stripes":
+            candy,placed = pipe_stripes(glaze,cfg,palette,scene)
+            objects.append(candy)
+        elif style != "none":
             candy_mats = materials.sprinkles(palette)
             if style == "sprinkles":
                 candy,placed = sprinkles.build(scene,surface,cfg,candy_mats)
@@ -382,6 +491,11 @@ def build():
         records.append({"name":label,"seed":cfg.SEED,"icing":palette["icing"],
                         "accents":palette["sprinkles"],"style":style,"count":placed,
                         "position":[x,y],"scale":scale,"rotation_deg":math.degrees(angle)})
+        if style == "stripes":
+            records[-1].update(stripe_lines=candy["stripe_lines"],
+                               stripe_segments=placed, stripe_colours=candy["stripe_colours"],
+                               stripe_radius=STRIPE_RADIUS, stripe_angle=STRIPE_ANGLE,
+                               stripe_wave=STRIPE_WAVE)
         print(f"Composer {i+1:02}/{DONUT_COUNT}: {palette['icing']} | {style} | {placed}")
     setup_studio(scene,positions,footprint)
     scene["composer_seed"],scene["composer_layout"],scene["composer_palette"] = SEED,LAYOUT,PALETTE_MODE
@@ -436,7 +550,7 @@ def setup_studio(scene, positions, footprint):
     inverse = camera.rotation_euler.to_quaternion().inverted()
     projected = [inverse@(Vector((x,y,z))-center)
                  for x in (xmin,xmax) for y in (ymin,ymax)
-                 for z in (0,(1.25+2*DECORATION_RADIUS*(1+DECORATION_VARIATION))*(1+SIZE_VARIATION))]
+                 for z in (0,(1.25+2*max(STRIPE_RADIUS, DECORATION_RADIUS*(1+DECORATION_VARIATION)))*(1+SIZE_VARIATION))]
     screen_w = max(p.x for p in projected)-min(p.x for p in projected)
     screen_h = max(p.y for p in projected)-min(p.y for p in projected)
     camera_data.ortho_scale = CAMERA_MARGIN*max(screen_w,screen_h*aspect) if aspect>=1 else CAMERA_MARGIN*max(screen_w/aspect,screen_h)
