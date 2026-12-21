@@ -437,15 +437,15 @@ ignored by Git. Set `DENOISE = False` if the Blender build lacks a denoiser.
 ## Chromatic Pastries — seamless colour studies
 
 Open `chromatic_pastries.py` as an external file in Blender's Text Editor and
-Run Script. It reuses the composer to build 78 stationary doughnuts in a
-six-column, 13-row honeycomb, with the super sampler and a pastel pink studio.
+Run Script. It reuses the composer to build 112 stationary doughnuts in a
+seven-column, 16-row honeycomb, with the super sampler and a pastel pink studio.
 The suggested palette is an approximation; copy the exact HUE_START,
 SATURATION, LIGHTNESS and BACKGROUND_HEX from your favourite still recipe.
 Set those controls to None to inherit them from your local donut_composer.py.
 Other composer details (stripe geometry, accent rule, spacing, etc.) are
-inherited. The camera is top-down, and the canvas is a 9:16 Reel. The default 78-donut
-layout fills the taller aspect ratio more evenly than 60. Try 72 for a little
-more breathing room, or 84 for a taller arrangement. CAMERA_MARGIN = 1.12
+inherited. The camera is top-down, and the canvas is a 9:16 Reel. The default 112-donut
+layout fills the 9:16 canvas densely. Try 78 with six columns for a less dense
+pattern, or 105 with seven columns for a little more breathing room. CAMERA_MARGIN = 1.12
 controls the overall framing; lower it toward 1.05 for smaller borders.
 For the original 3:4 portrait artwork, use 60 and
 OUTPUT_PRESET = "instagram_portrait". Larger counts require more memory.
@@ -456,8 +456,13 @@ OUTPUT_PRESET = "instagram_portrait". Larger counts require more memory.
 | `saturation_pulse` | Colours pulse between SATURATION_RANGE endpoints and back. |
 | `lightness_pulse` | HSL lightness pulses between LIGHTNESS_RANGE endpoints and back. |
 | `colour_wave` | A saturation wave travels down the honeycomb rows. |
+| `radial_wave` (default) | Concentric hue bands travel outward from the centre, calculated from actual XY distance. |
 
 `HUE_ROTATIONS` must be a nonzero whole number (negative reverses direction).
+`RADIAL_RINGS` controls the number of hue cycles from the centre to the
+farthest donut; 1.25 is the default. Radial mode replaces the original
+row-wise hue progression with concentric colours; saturation and lightness
+stay fixed. The radial phase repeats exactly at the loop boundary.
 `ANIMATE_ACCENTS = True` additionally animates coloured candy and piping,
 including live Geometry Nodes sprinkle materials; very light and neutral
 accents remain fixed. Dough, background, geometry, camera and lights remain
@@ -466,15 +471,20 @@ scene-linear RGB, calculated from sRGB HSL. No frame handler or script needs
 to run during rendering. The duplicate endpoint is keyed at frame 145, but
 only frames 1–144 are rendered for the default 6-second, 24 fps loop.
 
-- `PREVIEW = True`: 540 × 960, up to 24 Cycles samples.
+- `RENDER_ENGINE = "EEVEE"` is the faster default for the full motion study.
+  `"CYCLES"` remains available. EEVEE_SAMPLES and CYCLES_SAMPLES are separate.
+- `PREVIEW = True`: 540 × 960, up to 24 render samples.
 - `PREVIEW = False`: 1080 × 1920, 64 samples by default.
+- For a detailed still, scrub to a favourite frame, duplicate the camera
+  or move it to an oblique close-up, switch the render engine to Cycles in
+  Blender, and render a still. The main loop uses a stationary top-down camera.
 - `RENDER_ANIMATION = False`: build the scene, switch to Layout, use Material
   Preview or Rendered shading, and scrub the timeline before rendering.
 - Choose Render > Render Animation to render the whole loop (or set
   `RENDER_ANIMATION = True` before running). Rendering may take a while.
 - Default `OUTPUT_FORMAT = "MP4"` outputs an H.264 video without audio.
   Choose `"PNG"` for individual frames so a long render can be resumed.
-- Output: `renders/chromatic-pastries/<TAKE>/<style>-<preset>-<FPS>fps[-preview]/`.
+- Output: `renders/chromatic-pastries/<TAKE>/<style>-<engine>-<preset>-<FPS>fps[-preview]/`.
   Nonempty output folders get a numbered suffix unless OVERWRITE is enabled.
   All output remains Git-ignored.
 
@@ -490,3 +500,9 @@ endpoint material colour. The 78-donut layout was also built, checked for
 camera clipping and loop closure, and rendered as a small Cycles still.
 A full-resolution six-second render and Blender 5.x
 testing remain local to your machine.
+
+The radial-wave build was checked with all 112 donuts in Blender 4.3.2:
+colour keyframes vary with both distance and time, and all icing colours
+match at the loop boundary. EEVEE scene setup was verified; the headless
+test renderer reported EGL context errors, so EEVEE image output needs
+checking in your desktop Blender.
