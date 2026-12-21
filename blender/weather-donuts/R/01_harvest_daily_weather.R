@@ -1,6 +1,6 @@
 # Weather Donuts | 01 — Harvest city-day weather
 # Run from the DERAILED repository root (or blender/weather-donuts).
-# install.packages(c("httr2", "jsonlite", "dplyr", "purrr", "readr", "tibble"))
+# install.packages(c("httr2", "jsonlite", "dplyr", "purrr", "readr", "tibble", "suncalc"))
 
 library(httr2)
 library(jsonlite)
@@ -16,12 +16,11 @@ MODEL <- "era5"  # consistent reanalysis; approx. 25 km grid
 REFRESH_RAW <- FALSE
 
 # Coordinates are chosen city-centre reference points, not weather stations.
-# Fixed UTC-8 keeps the daily rain aggregation reproducible across seasons.
-# For additional cities, choose an appropriate fixed-offset IANA timezone.
+# Geographic IANA time zones define local calendar days, including DST.
 cities <- tribble(
   ~city_id,    ~city,       ~latitude, ~longitude, ~weather_timezone,
-  "victoria",  "Victoria",   48.4284,  -123.3656, "Etc/GMT+8",
-  "vancouver", "Vancouver",  49.2827,  -123.1207, "Etc/GMT+8"
+  "victoria",  "Victoria",   48.4284,  -123.3656, "America/Vancouver",
+  "vancouver", "Vancouver",  49.2827,  -123.1207, "America/Vancouver"
 )
 
 ROOT <- if (dir.exists("blender/weather-donuts")) {
@@ -37,38 +36,38 @@ dir.create(RAW_DIR, recursive = TRUE, showWarnings = FALSE)
 dir.create(REFINED_DIR, recursive = TRUE, showWarnings = FALSE)
 
 ENDPOINT <- "https://archive-api.open-meteo.com/v1/archive"
-VARIABLES <- c("rain_sum", "daylight_duration", "sunshine_duration",
-               "precipitation_sum", "snowfall_sum")
+VARIABLES <- c("rain", "sunshine_duration", "precipitation", "snowfall")
 EXPECTED_DATES <- seq(START_DATE, END_DATE, by = "day")
 stopifnot(START_DATE <= END_DATE, END_DATE < Sys.Date(),
           nrow(cities) > 0, !anyDuplicated(cities$city_id),
-          all(grepl("^[a-z0-9_-]+$", cities$city_id)))
+          all(grepl("^[a-z0-9_-]+$", cities$city_id)),
+          all(cities$weather_timezone %in% OlsonNames()))
+source(file.path(ROOT, "R", "calendar.R"))
 
 # ---- Source-aligned retrieval --------------------------------------------
 harvest_city <- function(city_id, city, latitude, longitude, weather_timezone) {
-  # Include request configuration in the cache key so changing coordinates,
-  # dates, model or variable contract does not accidentally reuse old data.
-  safe_timezone <- gsub("[^A-Za-z0-9+-]", "_", weather_timezone)
-  key <- paste(city_id, latitude, longitude, MODEL, START_DATE, END_DATE,
-               safe_timezone, "daily-v1", sep = "__")
+  # One padded UTC day on each side covers modern civil UTC offsets and
+  # includes the interval ending at the final local midnight.
+  utc_start <- START_DATE - 1
+  utc_end <- END_DATE + 1
+  key <- paste(city_id, latitude, longitude, MODEL, utc_start, utc_end,
+               "UTC-hourly-v2", sep = "__")
   raw_path <- file.path(RAW_DIR, paste0(key, ".json"))
 
   req <- request(ENDPOINT) |>
     req_url_query(
       latitude = latitude, longitude = longitude,
-      start_date = as.character(START_DATE),
-      end_date = as.character(END_DATE),
-      models = MODEL, timezone = weather_timezone,
+      start_date = as.character(utc_start), end_date = as.character(utc_end),
+      models = MODEL, timezone = "GMT", timeformat = "unixtime",
       cell_selection = "land", precipitation_unit = "mm",
-      daily = paste(VARIABLES, collapse = ",")
+      hourly = paste(VARIABLES, collapse = ",")
     ) |>
     req_retry(max_tries = 3) |>
-    req_timeout(60)
+    req_timeout(90)
 
   if (!file.exists(raw_path) || REFRESH_RAW) {
-    message("Fetching ", city, " from Open-Meteo...")
-    resp <- req_perform(req)
-    raw_json <- resp_body_string(resp)
+    message("Fetching UTC hourly weather: ", city)
+    raw_json <- resp_body_string(req_perform(req))
   } else {
     message("Using cached response: ", basename(raw_path))
     raw_json <- paste(readLines(raw_path, warn = FALSE), collapse = "\n")
@@ -76,87 +75,139 @@ harvest_city <- function(city_id, city, latitude, longitude, weather_timezone) {
 
   result <- fromJSON(raw_json)
   if (isTRUE(result$error)) stop(city, ": ", result$reason)
-  if (is.null(result$daily) || is.null(result$daily_units)) {
-    stop(city, ": response is missing daily data or units.")
+  if (is.null(result$hourly) || is.null(result$hourly_units) ||
+      !isTRUE(result$utc_offset_seconds == 0)) {
+    stop(city, ": expected hourly data in UTC.")
   }
-
-  daily <- result$daily
-  units <- result$daily_units
-  expected_units <- c(rain_sum = "mm", daylight_duration = "s",
-                     sunshine_duration = "s", precipitation_sum = "mm",
-                     snowfall_sum = "cm")
+  hourly <- result$hourly
+  units <- result$hourly_units
+  hour_end <- as.numeric(hourly$time)
+  expected_hours <- seq(
+    as.numeric(as.POSIXct(as.character(utc_start), tz = "UTC")),
+    as.numeric(as.POSIXct(as.character(utc_end + 1), tz = "UTC")) - 3600,
+    by = 3600
+  )
+  if (length(hour_end) != length(expected_hours) || anyNA(hour_end) ||
+      !all(hour_end == expected_hours)) {
+    stop(city, ": UTC hours are missing, duplicated or out of order.")
+  }
+  expected_units <- c(rain = "mm", sunshine_duration = "s",
+                      precipitation = "mm", snowfall = "cm")
   for (v in VARIABLES) {
-    if (is.null(daily[[v]]) || length(daily[[v]]) != length(EXPECTED_DATES)) {
+    if (is.null(hourly[[v]]) || length(hourly[[v]]) != length(hour_end)) {
       stop(city, ": unexpected/missing array for ", v)
     }
     if (!identical(units[[v]], unname(expected_units[v]))) {
       stop(city, ": unexpected unit for ", v, ": ", units[[v]])
     }
   }
-  dates <- as.Date(daily$time)
-  if (!identical(dates, EXPECTED_DATES)) {
-    stop(city, ": daily dates are missing, duplicated or out of order.")
-  }
-  # Explicit NA remains missing; it is never interpreted as zero rain.
-  rows <- tibble(
-    city_id = city_id,
-    city = city,
-    date = dates,
-    day_of_year = as.integer(format(dates, "%j")),
-    rain_mm = as.numeric(daily$rain_sum),
-    daylight_hours = as.numeric(daily$daylight_duration) / 3600,
-    sunshine_hours = as.numeric(daily$sunshine_duration) / 3600,
-    precipitation_mm = as.numeric(daily$precipitation_sum),
-    snowfall_cm = as.numeric(daily$snowfall_sum)
+
+  measures <- tibble(
+    rain_mm = as.numeric(hourly$rain),
+    sunshine_hours = as.numeric(hourly$sunshine_duration) / 3600,
+    precipitation_mm = as.numeric(hourly$precipitation),
+    snowfall_cm = as.numeric(hourly$snowfall)
   )
-
-  if (any(rows$rain_mm < 0, na.rm = TRUE) ||
-      any(rows$precipitation_mm < 0, na.rm = TRUE) ||
-      any(rows$snowfall_cm < 0, na.rm = TRUE) ||
-      any(rows$daylight_hours < 0 | rows$daylight_hours > 24, na.rm = TRUE) ||
-      any(rows$sunshine_hours < 0 | rows$sunshine_hours > 24, na.rm = TRUE)) {
-    stop(city, ": invalid units or impossible weather values.")
+  if (any(vapply(measures, function(x) any(!is.na(x) & (!is.finite(x) | x < 0)),
+                 logical(1))) ||
+      any(measures$sunshine_hours > 1, na.rm = TRUE)) {
+    stop(city, ": invalid hourly values.")
   }
-  if (anyNA(rows)) warning(city, ": some values are missing; retained as NA.")
 
-  # Preserve the unmodified response only after validating the response shape.
+  # Source-aligned UTC interval records, with local labels for exploration.
+  # Offsets in the string distinguish the repeated fall-back hour.
+  hour_start <- as.POSIXct(hour_end - 3600, origin = "1970-01-01", tz = "UTC")
+  hour_stop <- as.POSIXct(hour_end, origin = "1970-01-01", tz = "UTC")
+  bounds <- local_day_boundaries(EXPECTED_DATES, weather_timezone)
+  keep <- hour_end > bounds$start_utc[1] &
+    hour_end - 3600 < tail(bounds$end_utc, 1)
+  hourly_rows <- bind_cols(
+    tibble(
+      city_id = city_id, city = city, weather_timezone = weather_timezone,
+      hour_start_utc = hour_start, hour_end_utc = hour_stop,
+      hour_start_local = format(hour_start, "%Y-%m-%dT%H:%M:%S%z",
+                                tz = weather_timezone),
+      local_start_date = as.Date(hour_start, tz = weather_timezone)
+    ),
+    measures
+  )[keep, ]
+
+  # Aggregate by true local midnights: rain at midnight belongs to the
+  # preceding local day because the API timestamp marks interval END.
+  daily <- aggregate_local_days(hour_end, measures, EXPECTED_DATES, weather_timezone)
+
+  # Daylight is astronomical, not an accumulation of weather hours.
+  # Calculate sunrise and sunset for the requested city coordinates and local
+  # date independently of the ERA5 grid and DST weather aggregates.
+  solar <- suncalc::getSunlightTimes(
+    date = EXPECTED_DATES, lat = latitude, lon = longitude,
+    keep = c("sunrise", "sunset"), tz = weather_timezone
+  )
+  stopifnot(!anyDuplicated(solar$date))
+  solar_hours <- as.numeric(difftime(solar$sunset, solar$sunrise, units = "hours"))
+  # Polar day/night or unavailable sunrise/sunset remains unknown, not zero.
+  daylight <- solar_hours[match(daily$date, solar$date)]
+  # Validate that both solar events belong to the intended local date.
+  sunrise_date <- as.Date(solar$sunrise, tz = weather_timezone)
+  sunset_date <- as.Date(solar$sunset, tz = weather_timezone)
+  if (any(sunrise_date != solar$date | sunset_date != solar$date, na.rm = TRUE)) {
+    stop(city, ": solar events do not match the local date.")
+  }
+
+  rows <- as_tibble(daily) |>
+    mutate(city_id = city_id, city = city,
+           day_of_year = as.integer(format(date, "%j")),
+           daylight_hours = daylight) |>
+    select(city_id, city, date, day_of_year, rain_mm, daylight_hours,
+           sunshine_hours, precipitation_mm, snowfall_cm, day_elapsed_hours)
+
+  if (any(rows$daylight_hours < 0 | rows$daylight_hours > 24, na.rm = TRUE) ||
+      any(rows$sunshine_hours > rows$day_elapsed_hours, na.rm = TRUE)) {
+    stop(city, ": invalid daily light duration.")
+  }
+  if (anyNA(rows)) warning(city, ": missing measures retained as NA.")
+
   if (!file.exists(raw_path) || REFRESH_RAW) writeLines(raw_json, raw_path)
   provenance <- tibble(
     city_id = city_id, city = city,
     requested_latitude = latitude, requested_longitude = longitude,
     grid_latitude = result$latitude, grid_longitude = result$longitude,
     grid_elevation_m = result$elevation,
-    model = MODEL, timezone_requested = weather_timezone,
-    timezone_returned = result$timezone,
-    utc_offset_seconds = result$utc_offset_seconds,
+    model = MODEL, weather_timezone = weather_timezone,
+    source_timezone = result$timezone, source_utc_offset_seconds = result$utc_offset_seconds,
     start_date = START_DATE, end_date = END_DATE,
+    utc_request_start = utc_start, utc_request_end = utc_end,
+    daylight_method = "suncalc sunrise to sunset at city coordinates",
     raw_file = basename(raw_path),
     cached_at_utc = format(file.info(raw_path)$mtime, tz = "UTC", usetz = TRUE)
   )
-  list(rows = rows, provenance = provenance)
+  list(rows = rows, hourly = hourly_rows, provenance = provenance)
 }
 
-# ---- Canonical city-day table --------------------------------------------
+# ---- Canonical city-day and city-hour tables -------------------------------
 harvest <- pmap(cities, harvest_city)
-weather <- bind_rows(map(harvest, "rows")) |>
-  arrange(city_id, date)
+weather <- bind_rows(map(harvest, "rows")) |> arrange(city_id, date)
+hourly_weather <- bind_rows(map(harvest, "hourly")) |> arrange(city_id, hour_start_utc)
 provenance <- bind_rows(map(harvest, "provenance"))
 
 stopifnot(nrow(weather) == nrow(cities) * length(EXPECTED_DATES),
-          !anyDuplicated(weather[c("city_id", "date")]))
+          !anyDuplicated(weather[c("city_id", "date")]),
+          !anyDuplicated(hourly_weather[c("city_id", "hour_start_utc")]))
 
 write_csv(weather, file.path(REFINED_DIR, "daily_weather.csv"), na = "")
+write_csv(hourly_weather, file.path(REFINED_DIR, "hourly_weather.csv"), na = "")
 write_csv(provenance, file.path(REFINED_DIR, "provenance.csv"))
 
-# Blender-friendly long-form data; null means unknown, zero means zero
-# rain in the source reanalysis. Keep units separate from artistic mappings.
+# Preserve the existing Blender-friendly days array and original fields.
 payload <- list(
-  schema_version = "1.0",
+  schema_version = "1.1",
   source = list(provider = "Open-Meteo", model = MODEL, endpoint = ENDPOINT,
                 license = "CC BY 4.0", start_date = as.character(START_DATE),
-                end_date = as.character(END_DATE)),
+                end_date = as.character(END_DATE),
+                aggregation = "Local civil days from UTC preceding-hour intervals",
+                daylight_method = "suncalc sunrise to sunset at city coordinates"),
   units = list(rain_mm = "mm", daylight_hours = "h", sunshine_hours = "h",
-               precipitation_mm = "mm", snowfall_cm = "cm"),
+               precipitation_mm = "mm", snowfall_cm = "cm", day_elapsed_hours = "h"),
   cities = provenance,
   days = weather
 )
@@ -165,4 +216,7 @@ write_json(payload, file.path(REFINED_DIR, "daily_weather.json"),
            digits = NA, pretty = TRUE)
 
 print(weather |> count(city, name = "days"))
-message("Saved ", nrow(weather), " city-day rows to ", REFINED_DIR)
+print(weather |> filter(day_elapsed_hours != 24) |>
+        select(city, date, day_elapsed_hours))
+message("Saved ", nrow(weather), " city-day rows and ", nrow(hourly_weather),
+        " hourly intervals to ", REFINED_DIR)

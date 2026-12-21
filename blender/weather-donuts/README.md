@@ -15,9 +15,12 @@ exploring the data.
   or a citywide average. Coastal topography and local rainfall may be poorly
   resolved. For station-level fidelity, compare with Environment and Climate
   Change Canada historical station records in a later study.
-- Weather days use fixed UTC-8 (Etc/GMT+8), a common local-standard-time basis
-  for both cities. Summer date boundaries differ from local daylight-saving
-  civil days. This deliberately avoids a request-date-dependent UTC offset.
+- Both cities use the IANA time zone America/Vancouver. The API is requested
+  in UTC at hourly resolution, with a padded day on either side. R aggregates
+  the preceding-hour quantities by actual local midnights (including 23-hour
+  and 25-hour days). This avoids the API's fixed-offset daily aggregation.
+  In fractional-offset time zones, partial boundary hour totals are apportioned
+  by overlap, assuming a uniform within-hour rate.
 - Data licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
   attribute Open-Meteo and the underlying ERA5 data (Copernicus/ECMWF).
   The free API is intended for non-commercial use; see
@@ -29,14 +32,23 @@ From the repository root:
 
 ```r
 install.packages(c("httr2", "jsonlite", "dplyr", "purrr", "readr",
-                   "tibble", "tidyr", "ggplot2"))
+                   "tibble", "tidyr", "ggplot2", "suncalc"))
 source("blender/weather-donuts/R/01_harvest_daily_weather.R")
 source("blender/weather-donuts/R/02_profile_daily_weather.R")
 ```
 
 The scripts also work with blender/weather-donuts as the working directory.
 Edit START_DATE, END_DATE and the cities tibble in the first script to expand.
-Cached original JSON responses are reused unless REFRESH_RAW is TRUE.
+Use geographic IANA time zones (e.g. Asia/Tokyo). Cached original UTC hourly
+JSON responses are reused unless REFRESH_RAW is TRUE. The v2 cache key keeps
+previous daily-response files separate; no need to delete those files.
+
+Daylight is independently calculated with
+[suncalc](https://search.r-project.org/CRAN/refmans/suncalc/html/getSunlightTimes.html)
+from sunrise to sunset at the requested city coordinates per local calendar
+date. Sunshine duration still comes from the ERA5 reanalysis. For polar
+locations with no sunrise/sunset, daylight is currently NA rather than a
+fabricated zero.
 
 ## Data contract
 
@@ -46,19 +58,21 @@ not zero. Source values are retained (hours are converted from seconds).
 | Field | Units | Meaning |
 | --- | --- | --- |
 | city_id, city | — | Stable identifier and display label |
-| date | ISO date | Fixed-offset weather day |
+| date | ISO date | Local civil calendar day |
 | day_of_year | 1–365/366 | Calendar coordinate |
 | rain_mm | mm | Daily liquid rain |
-| daylight_hours | h | Astronomical daylight, not weather-dependent sunshine |
+| daylight_hours | h | Astronomical sunrise-to-sunset duration (suncalc) |
 | sunshine_hours | h | Modelled direct sunshine duration |
 | precipitation_mm | mm | Total precipitation, including snow water equivalent |
 | snowfall_cm | cm | Snowfall depth |
+| day_elapsed_hours | h | Actual length of the local civil day (e.g. 23, 24, 25) |
 
 Generated files (ignored by Git):
 
-- data/raw/ — source response per request
+- data/raw/ — original UTC hourly response per request
+- data/refined/hourly_weather.csv — UTC interval start/end and local labels with offset, plus hourly weather; includes entire source intervals overlapping the requested date range
 - data/refined/daily_weather.csv — canonical long-form data
-- data/refined/provenance.csv — coordinates, grid, model, offset and cache origin
+- data/refined/provenance.csv — coordinates, grid, model, civil time zone, UTC request window, daylight method and cache origin
 - data/refined/daily_weather.json — Blender-ready records plus source metadata
 - data/refined/city_summary.csv — quality checks and city-level summary
 
@@ -82,8 +96,15 @@ after looking at the actual distributions and validating geographic context.
 
 ## Validation
 
-The harvester checks dates, array lengths, units, nonnegative weather values
-and unique city-day keys; missing measures stay missing. Profiling plots the
-daily rainfall and compares daylight and sunshine. No live source responses
-or R execution are bundled with this initial branch; run locally to obtain and
-validate the data before beginning Blender modelling.
+The harvester checks complete hourly coverage, units, nonnegative weather
+values and unique city-day and city-hour keys; missing measures stay missing.
+The independent calendar test uses synthetic hourly rain to verify the 2025
+DST transitions, midnight attribution, missing values and fractional offsets.
+Run it without any network access or packages:
+
+```sh
+Rscript blender/weather-donuts/R/test_calendar.R
+```
+
+The daily JSON retains its original fields plus day_elapsed_hours (schema 1.1).
+No live responses or R execution are bundled; run locally to validate the data.

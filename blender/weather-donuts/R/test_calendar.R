@@ -1,0 +1,41 @@
+# Run from DERAILED root: Rscript blender/weather-donuts/R/test_calendar.R
+ROOT <- if (dir.exists("blender/weather-donuts")) "blender/weather-donuts" else "."
+source(file.path(ROOT, "R", "calendar.R"))
+
+# Synthetic data: one mm every UTC hour. No network or packages required.
+ends <- seq(as.numeric(as.POSIXct("2025-01-01", tz = "UTC")),
+            as.numeric(as.POSIXct("2026-01-02", tz = "UTC")), by = 3600)
+daily <- aggregate_local_days(ends, data.frame(rain_mm = rep(1, length(ends))),
+                              seq(as.Date("2025-01-01"), as.Date("2025-12-31"), by = "day"),
+                              "America/Vancouver")
+stopifnot(nrow(daily) == 365, sum(daily$rain_mm) == 8760,
+          daily$rain_mm[daily$date == as.Date("2025-03-09")] == 23,
+          daily$rain_mm[daily$date == as.Date("2025-11-02")] == 25,
+          all(daily$rain_mm == daily$day_elapsed_hours))
+
+# Midnight is the end of an hourly accumulation, not its start.
+dates <- as.Date(c("2025-01-01", "2025-01-02"))
+b <- local_day_boundaries(dates, "America/Vancouver")
+rain <- rep(0, length(ends))
+rain[ends == b$end_utc[1]] <- 12
+rain[ends == b$end_utc[1] + 3600] <- 3
+d <- aggregate_local_days(ends, data.frame(rain_mm = rain), dates, "America/Vancouver")
+stopifnot(identical(d$rain_mm, c(12, 3)))
+
+# A missing source interval is unknown, not zero.
+rain[ends == b$end_utc[1]] <- NA_real_
+d <- aggregate_local_days(ends, data.frame(rain_mm = rain), dates, "America/Vancouver")
+stopifnot(is.na(d$rain_mm[1]), d$rain_mm[2] == 3)
+
+# A fractional offset splits the boundary interval without losing mass.
+# Kathmandu starts Jan 2 at 18:15 UTC on Jan 1.
+dates <- as.Date(c("2025-01-01", "2025-01-02"))
+ends_k <- seq(as.numeric(as.POSIXct("2024-12-31", tz = "UTC")),
+              as.numeric(as.POSIXct("2025-01-03", tz = "UTC")), by = 3600)
+b <- local_day_boundaries(dates, "Asia/Kathmandu")
+rain <- rep(0, length(ends_k))
+rain[ends_k == ceiling(b$end_utc[1]/3600)*3600] <- 4
+d <- aggregate_local_days(ends_k, data.frame(rain_mm = rain), dates, "Asia/Kathmandu")
+stopifnot(identical(d$rain_mm, c(1, 3)), all(d$day_elapsed_hours == 24))
+
+message("Calendar tests passed.")
