@@ -1,9 +1,7 @@
 # Weather Donuts — a year of rain and light
 
 A computational illustration experiment by DERAILED. Start with Victoria and
-Vancouver, BC, before expanding to other cities. This branch intentionally
-establishes the data contract first; Blender geometry and shaders follow after
-exploring the data.
+Vancouver, BC, before expanding to other cities. R establishes the data contract; Blender turns it into a calendar sculpture.
 
 ## Pilot
 
@@ -76,23 +74,62 @@ Generated files (ignored by Git):
 - data/refined/daily_weather.json — Blender-ready records plus source metadata
 - data/refined/city_summary.csv — quality checks and city-level summary
 
-## Proposed artistic vocabulary (not implemented yet)
+## Blender — Rain / Light
 
-One donut = one city-year. March clockwise around the torus, one day per
-angular segment, with January 1 at a fixed angle. Use the same scale and
-material rules across both donuts to make comparisons meaningful.
+Open `build_weather_donuts.py` **from disk** in Blender's Scripting workspace,
+then click Run Script. It loads `data/refined/daily_weather.json` relative to
+the script (no manual path changes) and reuses the existing `donut-revisited`
+parametric surface, dough and material helpers. No third-party Python packages
+are required. The script builds a new scene without deleting existing assets.
+It does not overwrite or save your .blend.
 
-- Rain: procedural blue icing drips or raised beads, proportional to daily
-  rainfall. A zero-rain day has no bead; missing data has a separate treatment.
-- Daylight: glaze thickness or width, expressing the seasonal rhythm.
-- Sunshine: a possible warm-colour accent, distinct from daylight.
-- Keep the dough as a constant baseline. Avoid per-city normalization if the
-  aim is to compare rainfall magnitude. A shared cap or square-root mapping
-  could be tested to prevent exceptional storm days obscuring the rest.
+Press F12 to render, or set AUTO_RENDER = True to render directly to
+`renders/2025/`. PREVIEW controls resolution and Cycles samples. The default
+is a 9:16 portrait for the two cities (1080 × 1920 at full resolution).
+Switch LAYOUT to landscape for the side-by-side composition. Choose
+Khronos PBR Neutral or AgX via COLOR_MANAGEMENT. The script falls back to AgX
+if Khronos is unavailable. Set ENGINE to BLENDER_EEVEE_NEXT for quick previews
+on Blender 4.3+; adjust materials, lights and camera manually after building.
 
-Alternative: one mini-donut per day with rainfall and daylight driving its
-decoration. Begin with the two annual torus sculptures first; decide the mapping
-after looking at the actual distributions and validating geographic context.
+### Visual grammar
+
+One donut = one city-year. Each day occupies one equal angular sector,
+clockwise from January 1 centred at 12 o'clock. Monthly ticks are optional
+(the longest is January); leap years have 366 sectors. Both donuts use the
+same shape, seed and dimensions so the weather, not the pastry, can vary.
+
+- **Rain:** blue raised icing strokes project inward from the crown; the
+  additional radial reach encodes daily liquid rain. Zero rain has no
+  stroke. Pink short strokes indicate unknown rain. RAIN_MAPPING = "sqrt"
+  makes small events more visible; "linear" gives proportional radial reach.
+  RAIN_CAP_MM = None uses a single maximum across the selected city-years.
+  Specify a fixed positive mm cap for future cross-artwork comparisons.
+  Values above the cap are clipped; console output reports clipping.
+  The small constant offset of the start point is the same for all marks.
+  Lengths in a perspective image are not a calibrated ruler.
+- **Daylight:** the honey glaze extends outward from a constant crown
+  by a fraction of the torus radius based on sunrise-to-sunset hours
+  (fixed 0–24 hour scale, plus a small baseline). Known adjacent days
+  interpolate continuously between day centres; unknown days use a narrow
+  pink sector. This represents daylight duration, not actual sunshine.
+- **Sunshine:** optional SUNSHINE_ACCENT=True colors the glaze gold according
+  to modelled sunshine / astronomical daylight (nine steps, bounded to 1).
+  Unknown sunshine retains neutral glaze; that option is off by default.
+- Dough stays constant. Color hex values at the top of the Python script let
+  you experiment with different visual palettes.
+- SHOW_LABELS and SHOW_MONTH_TICKS control artwork annotations. The city-year
+  text and scale are independent objects in Blender, so they can be edited.
+
+This is a stylized comparison of ERA5-based estimates, not a station
+observation or an engineering-grade quantitative chart. Keep the same scale
+and calendar orientation for comparisons. For future years, use complete
+calendar-year data and set YEAR and CITY_IDS. Raw/refined files remain ignored.
+
+### Python validation
+
+`python blender/weather-donuts/test_weather_data.py` checks the date contract,
+leap years, unknown values, duplicate and missing dates, and scale functions
+without Blender, R or a network connection.
 
 ## Validation
 
@@ -110,3 +147,4 @@ Rscript blender/weather-donuts/R/test_calendar.R
 
 The daily JSON retains its original fields plus day_elapsed_hours (schema 1.1).
 No live responses or R execution are bundled; run locally to validate the data.
+
