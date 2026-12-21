@@ -340,7 +340,7 @@ decoration and animation. Keep the first render simple and enjoy it.
 
 Open `donut_composer.py` as an external file in Blender's Text Editor and run it. The
 default study creates a dozen doughnuts arranged clockwise in a colour wheel;
-each has a different icing hue and editable piped cream stripes.
+each has a different icing hue and a rotating mix of decorations, including editable piped stripes.
 Everything is generated in a fresh scene and each specimen has its own named
 collection and transform parent, so you can move or rotate it manually.
 
@@ -349,12 +349,32 @@ collection and transform parent, so you can move or rotate it manually.
 | `LAYOUT` | `wheel`, `knolling`, `honeycomb`, `spiral` |
 | `PALETTE_MODE` | `wheel`, `analogous`, `monochrome`, `triadic`, `flavours`, `custom` |
 | `ACCENT_RULE` | `complementary`, `analogous`, `monochrome`, `confetti`, `recipe`, `custom` |
-| `DECORATION_STYLE` | `sampler` (one shape family per specimen), `mixed`, `pearls`, `rings`, `tiles`, `petals`, `shards`, `rods`, `sprinkles`, `stripes`, `none` |
+| `DECORATION_STYLE` | `sampler` (original six shape families), `super_sampler` (customizable mixed collection), `mixed`, `pearls`, `rings`, `tiles`, `petals`, `shards`, `rods`, `sprinkles`, `stripes`, `none` |
 
 Suggested experiments:
 
 ```python
-# Piped icing graphic study (the new default)
+# Tiled decoration collection
+LAYOUT = "knolling"
+COLUMNS = 6
+DONUT_COUNT = 48
+DECORATION_STYLE = "super_sampler"
+SAMPLER_SHUFFLE = True
+OUTPUT_PRESET = "instagram_portrait"
+```
+
+`super_sampler` cycles through `SUPER_SAMPLER_STYLES` (stripes, the six larger
+ornaments, classic sprinkles, plain icing and mixed decorations). The three
+stripe entries in the default 12-item sequence give stripes more presence.
+Change or repeat entries to customize the mix. `SAMPLER_SHUFFLE = True` shuffles
+each cycle reproducibly using `SEED` to avoid repeating patterns along grid rows.
+The original six-style `sampler` is unchanged. Spacing accounts for the widest
+selected decoration type. The current limit is 60 specimens; larger studies may
+need substantial Blender memory and render time.
+
+
+```python
+# Piped icing graphic study
 LAYOUT = "wheel"
 PALETTE_MODE = "wheel"
 DECORATION_STYLE = "stripes"

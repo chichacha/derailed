@@ -42,14 +42,18 @@ FLAVOURS = ["Strawberry", "Classic Chocolate", "Matcha", "Vanilla Glaze",
 ACCENT_RULE = "complementary"      # complementary | analogous | monochrome | confetti | recipe | custom
 CUSTOM_ACCENT_HEX = ["#12385D", "#477E89", "#829EB1"]
 
-# Decoration: sampler | mixed | pearls | rings | tiles | petals | shards |
+# Decoration: sampler | super_sampler | mixed | pearls | rings | tiles | petals | shards |
 # rods | sprinkles | stripes | none. Sampler rotates one shape family per donut.
-DECORATION_STYLE = "stripes"
+DECORATION_STYLE = "super_sampler"
 DECORATION_COUNT = 18             # requested per donut, fewer if space is tight
 DECORATION_RADIUS = .18           # large ornaments, in Blender units
 DECORATION_GAP = .035             # minimum conservative gap between ornaments
 DECORATION_VARIATION = .20        # +/- proportion of ornament size
 SPRINKLE_COUNT = 480              # only for decoration style "sprinkles"
+# Ordered repeatable pattern. Repeat a name to give it more weight.
+SUPER_SAMPLER_STYLES = ["stripes", "pearls", "rings", "stripes", "tiles", "petals",
+                        "sprinkles", "shards", "rods", "stripes", "none", "mixed"]
+SAMPLER_SHUFFLE = False           # True = seeded shuffle of each complete style cycle
 
 # Piped icing: parallel curves projected onto the real glazed surface.
 STRIPE_COUNT = 7                  # parallel lines before the hole splits them
@@ -68,7 +72,7 @@ CYCLES_SAMPLES = 64
 DENOISE = True
 PREVIEW = True                    # half-resolution at 24 samples
 RENDER_STILL = False              # F12 manually, or True to write PNG + recipe
-TAKE = "striped-wheel-001"
+TAKE = "super-sampler-001"
 OVERWRITE = False                 # keep existing renders
 # ---------------------------------------------------------------------------
 
@@ -85,6 +89,27 @@ GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
 ORNAMENTS = ("pearls", "rings", "tiles", "petals", "shards", "rods")
 
 
+def decoration_styles(count):
+    """Assign a decoration family to every donut before computing its layout."""
+    if DECORATION_STYLE == "sampler":
+        cycle = list(ORNAMENTS)
+    elif DECORATION_STYLE == "super_sampler":
+        cycle = list(SUPER_SAMPLER_STYLES)
+        if not cycle or any(style not in (*ORNAMENTS, "mixed", "sprinkles", "stripes", "none")
+                            for style in cycle):
+            raise ValueError("SUPER_SAMPLER_STYLES must contain valid individual decoration styles.")
+    else:
+        return [DECORATION_STYLE] * count
+    rng = random.Random(SEED+461)
+    selected = []
+    while len(selected) < count:
+        batch = cycle.copy()
+        if SAMPLER_SHUFFLE:
+            rng.shuffle(batch)
+        selected.extend(batch)
+    return selected[:count]
+
+
 def validate():
     if not 1 <= DONUT_COUNT <= 60 or COLUMNS < 1:
         raise ValueError("Choose 1–60 donuts and at least one column.")
@@ -94,7 +119,7 @@ def validate():
         raise ValueError("Unknown PALETTE_MODE.")
     if ACCENT_RULE not in ("complementary", "analogous", "monochrome", "confetti", "recipe", "custom"):
         raise ValueError("Unknown ACCENT_RULE.")
-    if DECORATION_STYLE not in (*ORNAMENTS, "sampler", "mixed", "sprinkles", "stripes", "none"):
+    if DECORATION_STYLE not in (*ORNAMENTS, "sampler", "super_sampler", "mixed", "sprinkles", "stripes", "none"):
         raise ValueError("Unknown DECORATION_STYLE.")
     if (not 0 <= SIZE_VARIATION < .5 or not 0 <= DECORATION_VARIATION < .8
             or DECORATION_RADIUS <= 0 or min(EDGE_GAP, DECORATION_GAP) < 0
@@ -104,7 +129,7 @@ def validate():
         raise ValueError("Choose 1–24 stripes, positive radius, and nonnegative wave.")
     if STRIPE_COLOUR_RULE not in ("cream", "accent", "alternating", "custom"):
         raise ValueError("Unknown STRIPE_COLOUR_RULE.")
-    if STRIPE_COUNT > 1 and DECORATION_STYLE == "stripes":
+    if STRIPE_COUNT > 1 and "stripes" in decoration_styles(DONUT_COUNT):
         stripe_spacing = 2*(config.MAJOR_RADIUS+config.MINOR_RADIUS+.12)*.83/(STRIPE_COUNT-1)
         if 2*STRIPE_RADIUS >= stripe_spacing:
             raise ValueError("Stripes overlap; reduce radius or stripe count.")
@@ -447,10 +472,12 @@ def build():
     rng = random.Random(SEED)
     scales = [rng.uniform(1-SIZE_VARIATION,1+SIZE_VARIATION) for _ in range(DONUT_COUNT)]
     rotations = [math.radians(rng.uniform(-ROTATION_VARIATION,ROTATION_VARIATION)) for _ in scales]
-    # Conservative footprint includes irregular dough, glaze, and large candy.
-    footprint = (config.MAJOR_RADIUS+config.MINOR_RADIUS+.18
-                 + (2*STRIPE_RADIUS if DECORATION_STYLE == "stripes"
-                    else 1.2*DECORATION_RADIUS*(1+DECORATION_VARIATION)))*max(scales)
+    # Compute the footprint for the widest actual topping in this collection.
+    styles = decoration_styles(DONUT_COUNT)
+    extra = max(2*STRIPE_RADIUS if style == "stripes" else
+                1.2*DECORATION_RADIUS*(1+DECORATION_VARIATION) if style in (*ORNAMENTS, "mixed") else
+                0 for style in styles)
+    footprint = (config.MAJOR_RADIUS+config.MINOR_RADIUS+.18+extra)*max(scales)
     positions = arrange(DONUT_COUNT,2*footprint+EDGE_GAP)
     shared_dough = materials.dough()
     records = []
@@ -458,7 +485,7 @@ def build():
         cfg = SimpleNamespace(**{k:v for k,v in vars(config).items() if k.isupper()})
         cfg.SEED, cfg.SPRINKLE_COUNT = SEED+i*104729, SPRINKLE_COUNT
         palette = palette_for(i,DONUT_COUNT)
-        style = ORNAMENTS[i%len(ORNAMENTS)] if DECORATION_STYLE == "sampler" else DECORATION_STYLE
+        style = styles[i]
         label = f"{i+1:02} | {palette['name']} | {style}"
         group = bpy.data.collections.new(label)
         scene.collection.children.link(group)
