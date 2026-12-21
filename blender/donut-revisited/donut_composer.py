@@ -22,6 +22,7 @@ from mathutils.bvhtree import BVHTree
 # ---------------------------------------------------------------------------
 SEED = 20261220
 DONUT_COUNT = 12
+MAX_DONUT_COUNT = 120             # safety limit for large tiled scenes
 
 # Composition: wheel | knolling | honeycomb | spiral
 LAYOUT = "wheel"
@@ -111,8 +112,8 @@ def decoration_styles(count):
 
 
 def validate():
-    if not 1 <= DONUT_COUNT <= 60 or COLUMNS < 1:
-        raise ValueError("Choose 1–60 donuts and at least one column.")
+    if not 1 <= DONUT_COUNT <= MAX_DONUT_COUNT or COLUMNS < 1:
+        raise ValueError(f"Choose 1–{MAX_DONUT_COUNT} donuts and at least one column.")
     if LAYOUT not in ("wheel", "knolling", "honeycomb", "spiral"):
         raise ValueError("Unknown LAYOUT.")
     if PALETTE_MODE not in ("wheel", "analogous", "monochrome", "triadic", "flavours", "custom"):

@@ -15,7 +15,7 @@ import bpy
 # Art direction. Copy your favourite composer values here, or use None for
 # COMPOSER overrides below to inherit the corresponding local composer values.
 # ---------------------------------------------------------------------------
-DONUT_COUNT = 60
+DONUT_COUNT = 78                 # 6 columns × 13 rows fills the 9:16 Reel
 COLUMNS = 6
 LAYOUT = "honeycomb"
 DECORATION_STYLE = "super_sampler"
@@ -23,6 +23,7 @@ HUE_START = 345
 SATURATION = .62
 LIGHTNESS = .68
 BACKGROUND_HEX = "#E8BFC7"
+CAMERA_MARGIN = 1.12             # smaller = tighter crop (minimum 1.05)
 SEED = None                      # inherit the composer seed
 SAMPLER_SHUFFLE = None           # inherit the composer decoration order
 
@@ -118,7 +119,7 @@ def materials_on(obj):
 
 def animate(scene, total):
     roots = sorted((obj for obj in scene.objects if obj.type == "EMPTY"
-                    and "icing_hex" in obj), key=lambda obj: obj.name)
+                    and "icing_hex" in obj), key=lambda obj: int(obj.name.split(" | ", 1)[0]))
     seen = set()
     for i, root in enumerate(roots):
         for obj in root.children:
@@ -173,6 +174,7 @@ def build():
                      HUE_START=HUE_START, SATURATION=SATURATION, LIGHTNESS=LIGHTNESS,
                      BACKGROUND_HEX=BACKGROUND_HEX, SEED=SEED,
                      SAMPLER_SHUFFLE=SAMPLER_SHUFFLE, CAMERA_ELEVATION=90,
+                     CAMERA_MARGIN=CAMERA_MARGIN,
                      OUTPUT_PRESET=OUTPUT_PRESET, CYCLES_SAMPLES=CYCLES_SAMPLES,
                      DENOISE=DENOISE, PREVIEW=PREVIEW, RENDER_STILL=False, TAKE=TAKE)
     for name, value in overrides.items():

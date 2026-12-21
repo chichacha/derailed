@@ -369,7 +369,7 @@ stripe entries in the default 12-item sequence give stripes more presence.
 Change or repeat entries to customize the mix. `SAMPLER_SHUFFLE = True` shuffles
 each cycle reproducibly using `SEED` to avoid repeating patterns along grid rows.
 The original six-style `sampler` is unchanged. Spacing accounts for the widest
-selected decoration type. The current limit is 60 specimens; larger studies may
+selected decoration type. The current limit is 120 specimens; larger studies may
 need substantial Blender memory and render time.
 
 
@@ -437,13 +437,18 @@ ignored by Git. Set `DENOISE = False` if the Blender build lacks a denoiser.
 ## Chromatic Pastries — seamless colour studies
 
 Open `chromatic_pastries.py` as an external file in Blender's Text Editor and
-Run Script. It reuses the composer to build 60 stationary doughnuts in a
-six-column honeycomb, with the super sampler and a pastel pink studio.
+Run Script. It reuses the composer to build 78 stationary doughnuts in a
+six-column, 13-row honeycomb, with the super sampler and a pastel pink studio.
 The suggested palette is an approximation; copy the exact HUE_START,
 SATURATION, LIGHTNESS and BACKGROUND_HEX from your favourite still recipe.
 Set those controls to None to inherit them from your local donut_composer.py.
 Other composer details (stripe geometry, accent rule, spacing, etc.) are
-inherited. The camera is top-down, and the canvas is a 9:16 Reel.
+inherited. The camera is top-down, and the canvas is a 9:16 Reel. The default 78-donut
+layout fills the taller aspect ratio more evenly than 60. Try 72 for a little
+more breathing room, or 84 for a taller arrangement. CAMERA_MARGIN = 1.12
+controls the overall framing; lower it toward 1.05 for smaller borders.
+For the original 3:4 portrait artwork, use 60 and
+OUTPUT_PRESET = "instagram_portrait". Larger counts require more memory.
 
 | ANIMATION_STYLE | Effect |
 | --- | --- |
@@ -481,5 +486,7 @@ ffmpeg -framerate 24 -start_number 1 -i frame_%04d.png -c:v libx264 -pix_fmt yuv
 
 The loop was checked with 60 specimens in Blender 4.3.2, including a small
 two-frame H.264 Cycles render and exact equality of the first and extra
-endpoint material colour. A full-resolution six-second render and Blender 5.x
+endpoint material colour. The 78-donut layout was also built, checked for
+camera clipping and loop closure, and rendered as a small Cycles still.
+A full-resolution six-second render and Blender 5.x
 testing remain local to your machine.
