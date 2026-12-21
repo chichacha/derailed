@@ -105,6 +105,10 @@
     }
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cta{transition:none}}
   </style>
+  <link rel="stylesheet" href="anatomy.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
 </head>
 <body>
   <div class="checker" aria-hidden="true"></div>
@@ -150,30 +154,53 @@
         </div>
         <p>Look beneath the frosting. A simple sprinkled doughnut becomes three distinct computational problems: constructing an irregular ring, draping a second surface over it, and distributing hundreds of tiny objects.</p>
       </div>
-      <div class="anatomy" aria-label="Three computational components of a doughnut">
-        <article class="part">
-          <div class="sample" aria-hidden="true"><div class="ring"></div></div>
-          <h3>Dough</h3>
-          <p class="term">Toroidal mesh</p>
-          <p>A torus gives the doughnut its ring. Controlled variations in radius and surface height make it less mathematically perfect.</p>
-        </article>
-        <article class="part">
-          <div class="sample" aria-hidden="true"><div class="ring icing"></div></div>
-          <h3>Icing</h3>
-          <p class="term">Draped surface</p>
-          <p>A separate curved mesh follows the dough, with a varying edge to suggest the way chocolate glaze settles and drips.</p>
-        </article>
-        <article class="part">
-          <div class="sample" aria-hidden="true"><div class="sprinkle-field" id="sprinkles"></div></div>
-          <h3>Sprinkles</h3>
-          <p class="term">Instanced geometry</p>
-          <p>Seeded rules distribute small candy shapes across the icing, varying their color, orientation and position.</p>
-        </article>
+      <section class="specimen" id="donut-specimen" aria-labelledby="specimen-title">
+        <div class="specimen-stage">
+          <header class="specimen-heading">
+            <div><p class="specimen-eyebrow">Interactive plate · 01</p><h3 id="specimen-title">Chocolate with sprinkles</h3></div>
+            <span class="specimen-kind">3D specimen</span>
+          </header>
+          <div class="specimen-viewport" id="donut-viewport" aria-label="Interactive three-dimensional doughnut. Drag to rotate, scroll or pinch to zoom.">
+            <div class="specimen-loading" id="donut-status" role="status">Loading the Blender specimen…</div>
+            <div class="specimen-labels" id="donut-labels" aria-hidden="true"></div>
+          </div>
+          <div class="specimen-toolbar">
+            <span>Drag to rotate · Scroll or pinch to zoom</span>
+            <button type="button" id="donut-reset" disabled>Reset view ↺</button>
+          </div>
+          <div class="specimen-explode">
+            <div class="range-title"><label for="donut-explode">Separate the layers</label><output for="donut-explode" id="donut-explode-value">65%</output></div>
+            <input type="range" id="donut-explode" min="0" max="100" value="65" disabled>
+            <div class="specimen-endpoints"><button type="button" data-explode="0" disabled>Assembled</button><button type="button" data-explode="100" disabled>Exploded</button></div>
+          </div>
+        </div>
+        <aside class="specimen-sidebar" aria-label="Specimen layer controls">
+          <div class="specimen-side-heading"><h3>What's inside?</h3><button type="button" id="donut-all" disabled>Show donut</button></div>
+          <p class="specimen-side-intro">Toggle a layer or inspect it on its own.</p>
+          <div class="specimen-layer" data-layer="sprinkles">
+            <div class="layer-top"><label><input type="checkbox" data-visible="sprinkles" checked disabled><span class="layer-dot candy"></span>Sprinkles</label><button type="button" data-isolate="sprinkles" disabled>Only</button></div>
+            <p>Geometry Nodes places seeded candy instances on the icing. Exported as six material groups.</p>
+          </div>
+          <div class="specimen-layer" data-layer="icing">
+            <div class="layer-top"><label><input type="checkbox" data-visible="icing" checked disabled><span class="layer-dot glaze"></span>Chocolate icing</label><button type="button" data-isolate="icing" disabled>Only</button></div>
+            <p>A draped parametric surface follows the dough and forms irregular drips.</p>
+          </div>
+          <div class="specimen-layer" data-layer="dough">
+            <div class="layer-top"><label><input type="checkbox" data-visible="dough" checked disabled><span class="layer-dot baked"></span>Baked dough</label><button type="button" data-isolate="dough" disabled>Only</button></div>
+            <p>An irregular toroidal mesh: a mathematical ring made gently imperfect.</p>
+          </div>
+          <div class="specimen-layer reference" data-layer="torus">
+            <div class="layer-top"><label><input type="checkbox" data-visible="torus" checked disabled><span class="layer-dot reference-dot"></span>Reference torus</label><button type="button" data-isolate="torus" disabled>Only</button></div>
+            <p>The idealized geometry underneath the idea. A comparison, not an edible layer.</p>
+          </div>
+          <label class="annotation-toggle"><input id="donut-annotations" type="checkbox" checked disabled> Show annotations</label>
+        </aside>
+      </section>
+      <p class="anatomy-note">Interactive model exported from Blender · <a href="assets/donut-exploded.glb" download>Download GLB</a>. Web lighting and dough color are approximations of the original Cycles materials.</p>
+      <div class="anatomy-text">
+        <h3>One pastry, three construction problems.</h3>
+        <p>The physical layers also tell the story of how the object is built with code: a parametric dough surface, a second surface constructed around it, and hundreds of instances distributed using seeded rules. The reference torus lets us compare the ideal geometry with the organic result.</p>
       </div>
-      <p class="anatomy-note">Schematic component illustrations — not to scale.</p>
-      <aside class="model-note">
-        <div><strong>The interactive specimen is in preparation.</strong> A chocolate-sprinkle doughnut from Blender will become a rotatable, exploded 3D model in a future update.</div>
-      </aside>
     </section>
     <section class="contents" id="chapters" aria-labelledby="chapters-title">
       <p class="kicker">The collection</p>
@@ -189,20 +216,7 @@
   <footer>
     <div class="shell"><a href="../../index.html">DERAILED.</a><span>One thing led to another.</span><a href="#title">Back to top ↑</a></div>
   </footer>
-  <script>
-    // A small deterministic, purely schematic candy specimen.
-    const field = document.querySelector('#sprinkles');
-    const colors = ['#b82e3b','#f2a8bc','#f5ce65','#68afa2','#fffaf1','#967cb6'];
-    for(let i=0;i<26;i++){
-      const angle=i*2.39996;
-      const radius=Math.sqrt((i+.5)/26);
-      const candy=document.createElement('span');
-      candy.style.left=(78+76*radius*Math.cos(angle))+'px';
-      candy.style.top=(57+50*radius*Math.sin(angle))+'px';
-      candy.style.background=colors[i%colors.length];
-      candy.style.transform='rotate('+((i*71)%180)+'deg)';
-      field.append(candy);
-    }
-  </script>
+  <script type="module" src="anatomy.js"></script>
 </body>
 </html>
+

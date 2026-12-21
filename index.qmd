@@ -126,7 +126,7 @@ body:has(.home-v2) #quarto-header .navbar{background-color:#f5f0e6!important;bor
         <a class="feature-read" href="stories/donut-diaries/index.html">Read the diaries <span aria-hidden="true">↗</span></a>
       </div>
       <div class="feature-art" style="background:#89c9be;display:grid;place-items:center;padding:12px">
-        <img src="stories/donut-diaries/assets/strawberry.webp" alt="A pink strawberry doughnut with pastel sprinkles rendered in Blender" width="640" height="640" loading="lazy" style="width:100%;height:100%;max-height:250px;object-fit:contain">
+        <img src="stories/donut-diaries/assets/donut-strawberry.png" alt="A pink strawberry doughnut with pastel sprinkles rendered in Blender" width="640" height="640" loading="lazy" style="width:100%;height:100%;max-height:250px;object-fit:contain">
       </div>
     </article>
     <article class="home-feature home-journal-card">
