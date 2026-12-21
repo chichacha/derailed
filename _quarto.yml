@@ -6,6 +6,7 @@ project:
     - "!research/**"
   resources:
     - stories/coffee-lab/
+    - stories/donut-diaries/
     - stories/kitchen-series/
     - stories/elk-identity-crisis/
     - stories/full-circle-wreath/

@@ -119,6 +119,18 @@ body:has(.home-v2) #quarto-header .navbar{background-color:#f5f0e6!important;bor
     <div class="v2-heading"><div><p class="v2-kicker">The Journal / Field notes</p><h2 id="stories-title">Explore the detours.</h2></div><p>Start somewhere. See where it leads.</p></div>
     <div class="v2-journal-grid"><article class="home-feature home-journal-card">
       <div class="feature-copy">
+        <p class="home-eyebrow">NEW &nbsp;/&nbsp; GEOMETRY &amp; MATERIALITY &nbsp;/&nbsp; VISUAL STORY</p>
+        <h3><a href="stories/donut-diaries/index.html">The Donut Diaries</a></h3>
+        <p class="feature-deck">A dozen doughnuts, a little diner nostalgia, and a return to Blender. An unnecessarily thorough investigation of an ordinary pastry, beginning with the anatomy of a donut.</p>
+        <div class="feature-footer"><span class="feature-tag">3D ILLUSTRATION</span><span class="feature-tag">GEOMETRY</span><span class="feature-tag">FIELD NOTES</span></div>
+        <a class="feature-read" href="stories/donut-diaries/index.html">Read the diaries <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="feature-art" style="background:#89c9be;display:grid;place-items:center;padding:12px">
+        <img src="stories/donut-diaries/assets/donut-strawberry.png" alt="A pink strawberry doughnut with pastel sprinkles rendered in Blender" width="640" height="640" loading="lazy" style="width:100%;height:100%;max-height:250px;object-fit:contain">
+      </div>
+    </article>
+    <article class="home-feature home-journal-card">
+      <div class="feature-copy">
         <p class="home-eyebrow">NEW &nbsp;/&nbsp; BOTANY &amp; GEOMETRY &nbsp;/&nbsp; INTERACTIVE STORY</p>
         <h3><a href="stories/full-circle-wreath/index.html">Full Circle — My First Wreath</a></h3>
         <p class="feature-deck">I went to make a wreath. I came home wondering which tree was which. Meet five kinds of greenery, learn their shapes, and compose a digital wreath of your own.</p>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The Donut Diaries: a nostalgic, computational investigation of geometry, materiality and an ordinary pastry.">
+  <meta name="theme-color" content="#f8efde">
+  <title>The Donut Diaries — DERAILED.</title>
+  <style>
+    :root {
+      color-scheme:light;
+      --paper:#f8efde; --cream:#fffaf1; --ink:#382823; --muted:#766154;
+      --mint:#89c9be; --deep:#215e55; --pink:#f2a8bc; --custard:#f5ce65;
+      --red:#b82e3b; --chocolate:#58392f; --line:#cbb8a4;
+      font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--paper);color:var(--ink);line-height:1.65}
+    button,a{-webkit-tap-highlight-color:transparent}
+    a{color:inherit;text-underline-offset:4px}
+    a:focus-visible{outline:3px solid var(--deep);outline-offset:5px}
+    img{display:block;width:100%;height:auto}
+    h1,h2,h3,p,figure{margin:0}
+    h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:500;letter-spacing:-.055em;line-height:1.03}
+    .shell{width:min(1200px,calc(100% - 64px));margin-inline:auto}
+    .checker{height:16px;background:conic-gradient(var(--mint) 25%,var(--paper) 0 50%,var(--mint) 0 75%,var(--paper) 0) 0 0/32px 32px}
+    .site-header{border-bottom:1px solid var(--line)}
+    .site-header .shell{display:flex;align-items:center;justify-content:space-between;min-height:72px;gap:24px}
+    .wordmark{font-size:1.22rem;font-weight:900;text-decoration:none;letter-spacing:-.08em}
+    .site-header nav{display:flex;gap:24px;align-items:center;font-size:.82rem;font-weight:650}
+    .site-header nav a{text-decoration:none}
+    .site-header nav a:hover{text-decoration:underline}
+    .hero{padding:58px 0 48px;display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);align-items:center;gap:clamp(24px,5vw,74px)}
+    .kicker{font-size:.73rem;letter-spacing:.15em;text-transform:uppercase;font-weight:750;color:var(--red);margin-bottom:18px}
+    h1{font-size:clamp(4.2rem,9vw,8.5rem);color:var(--red);line-height:.83;letter-spacing:-.08em;margin-bottom:26px}
+    h1 em{font-weight:400;display:block;letter-spacing:-.075em}
+    .subtitle{font-family:Georgia,serif;font-size:clamp(1.2rem,2vw,1.8rem);line-height:1.25;max-width:490px;color:var(--chocolate);margin-bottom:22px}
+    .lede{max-width:490px;color:var(--muted);font-size:1rem}
+    .cta{display:inline-flex;gap:30px;align-items:center;background:var(--red);color:#fffaf1;border:1px solid var(--red);text-decoration:none;padding:13px 20px;margin-top:28px;font-weight:700;font-size:.9rem;border-radius:4px;box-shadow:4px 4px 0 var(--chocolate);transition:transform .16s,box-shadow .16s}
+    .cta:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--chocolate)}
+    .cover{background:var(--mint);border:1px solid var(--deep);padding:12px;transform:rotate(1.5deg);box-shadow:9px 9px 0 #dac7b4}
+    .cover img{aspect-ratio:1;object-fit:cover;border:1px solid #5c8d80}
+    .cover figcaption{display:flex;justify-content:space-between;gap:10px;padding:11px 4px 2px;font-size:.75rem;font-weight:650;color:#214e47}
+    .note{border-block:1px solid var(--line);padding:44px 0;display:grid;grid-template-columns:.65fr 1.35fr;gap:clamp(24px,5vw,72px)}
+    .note h2,.chapter h2{font-size:clamp(2.3rem,4.7vw,4.4rem);color:var(--chocolate)}
+    .note p+p{margin-top:15px}
+    .note p{max-width:680px;font-size:1.05rem}
+    .endnote{margin-bottom:48px}
+    .chapter{padding:58px 0 54px}
+    .chapter-top{display:grid;grid-template-columns:1fr 1fr;gap:45px;align-items:end;margin-bottom:28px}
+    .chapter-top p:last-child{font-size:1rem;color:var(--muted)}
+    .anatomy{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--chocolate);background:var(--cream)}
+    .part{min-width:0;padding:24px 23px 26px;position:relative}
+    .part+.part{border-left:1px solid var(--line)}
+    .part:nth-child(1){background:#f4dfb6}
+    .part:nth-child(2){background:#e9c9ba}
+    .part:nth-child(3){background:#d7eae4}
+    .part h3{font-size:clamp(1.6rem,2.5vw,2.2rem);margin:14px 0 7px;color:var(--chocolate)}
+    .part p{font-size:.88rem;line-height:1.5}
+    .part .term{font-weight:700;color:var(--deep);font-size:.73rem;letter-spacing:.06em;text-transform:uppercase;margin-bottom:11px}
+    .sample{height:130px;display:grid;place-items:center;position:relative;overflow:hidden}
+    .ring{width:min(100%,190px);height:94px;border-radius:50%;background:radial-gradient(ellipse 31% 29% at 50% 46%,transparent 97%,#9c6638 100%,#d39958 112%,#f5c981 150%);box-shadow:0 9px 0 #a96f39,0 13px 15px #58392f25;transform:rotate(-8deg)}
+    .ring.icing{height:70px;background:radial-gradient(ellipse 31% 31% at 50% 47%,transparent 97%,#4d2820 100%,#754533 120%,#a16c50 150%);box-shadow:0 5px 0 #573127,0 9px 10px #58392f25;transform:rotate(-8deg)}
+    .sprinkle-field{width:180px;height:120px;position:relative}
+    .sprinkle-field span{position:absolute;width:22px;height:6px;border-radius:6px;box-shadow:0 2px 2px #58392f44}
+    .anatomy-note{font-size:.79rem;color:var(--muted);margin-top:12px}
+    .model-note{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:17px 20px;margin-top:23px;border:1px dashed #789b91;background:#e6f0e8;color:#28574e;font-size:.9rem}
+    .model-note strong{display:block}
+    footer{background:var(--chocolate);color:var(--paper);padding:28px 0 31px}
+    footer .shell{display:flex;justify-content:space-between;gap:22px;align-items:center;font-size:.82rem}
+    footer a{font-weight:700}
+    @media(max-width:760px){
+      .shell{width:calc(100% - 36px)}
+      .site-header .shell{min-height:62px}
+      .site-header nav{gap:14px;font-size:.76rem}
+      .hero{grid-template-columns:1fr;gap:30px;padding:40px 0 42px}
+      h1{font-size:clamp(4rem,14vw,7rem)}
+      .cover{width:min(100%,500px);margin-inline:auto;transform:none}
+      .note,.chapter-top{grid-template-columns:1fr;gap:15px}
+      .note{padding:32px 0}
+      .chapter{padding:38px 0}
+      .anatomy{grid-template-columns:1fr}
+      .part{display:grid;grid-template-columns:110px minmax(0,1fr);column-gap:17px;padding:18px 15px}
+      .part+.part{border-left:0;border-top:1px solid var(--line)}
+      .part .sample{grid-row:1 / 4;height:115px}
+      .part h3{margin-top:0}
+      .part .term{margin-bottom:6px}
+      .ring{height:55px}
+      .ring.icing{height:43px}
+      .sprinkle-field{transform:scale(.62);flex-shrink:0}
+      .model-note{align-items:start;flex-direction:column;gap:4px}
+      footer .shell{flex-wrap:wrap}
+    }
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cta{transition:none}}
+  </style>
+  <link rel="stylesheet" href="anatomy.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <div class="checker" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="shell">
+      <a class="wordmark" href="../../index.html">DERAILED.</a>
+      <nav aria-label="Story navigation">
+        <a href="../../index.html#stories">All stories</a>
+        <a href="#anatomy">Anatomy</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <p class="kicker">The Journal · A curious detour</p>
+        <h1 id="title">The Donut <em>Diaries.</em></h1>
+        <p class="subtitle">An unnecessarily thorough investigation of an ordinary pastry.</p>
+        <p class="lede">A little diner nostalgia, a return to Blender, and a surprisingly deep rabbit hole into geometry, materials and the art of making things.</p>
+        <a class="cta" href="#anatomy">Anatomy of a Donut <span aria-hidden="true">↓</span></a>
+      </div>
+      <figure class="cover">
+        <img src="assets/donut-strawberry.png" width="640" height="640" alt="A pink frosted doughnut with pastel rainbow sprinkles rendered in Blender.">
+        <figcaption><span>Strawberry · Donut Revisited</span><span>Blender / Cycles</span></figcaption>
+      </figure>
+    </section>
+    <section class="note" aria-labelledby="origin">
+      <div>
+        <p class="kicker">Prologue</p>
+        <h2 id="origin">It started with a dozen.</h2>
+      </div>
+      <div>
+        <p>We drove 45 minutes to get doughnuts on a whim. My husband came back with a dozen. For two people. 🍩</p>
+        <p>The doughnut shop had been around since 1992, which somehow led to a conversation about the ’90s on the drive home. American diners, ミスド in Japan, and the wonderfully nostalgic appeal of a simple sprinkled doughnut.</p>
+        <p>It also reminded me of my very first Blender doughnut. After a few years away from digital art, I found myself making doughnuts again.</p>
+        <p>One thing led to another. What exactly is a torus? How does icing drape over dough? Can imperfection be expressed mathematically? And just how much can one learn from a doughnut?</p>
+      </div>
+    </section>
+    <section class="chapter" id="anatomy" aria-labelledby="anatomy-title">
+      <div class="chapter-top">
+        <div>
+          <p class="kicker">Geometry &amp; construction</p>
+          <h2 id="anatomy-title">Anatomy of a Donut</h2>
+        </div>
+        <p>Look beneath the frosting. A simple sprinkled doughnut becomes three distinct computational problems: constructing an irregular ring, draping a second surface over it, and distributing hundreds of tiny objects.</p>
+      </div>
+      <section class="specimen" id="donut-specimen" aria-labelledby="specimen-title">
+        <div class="specimen-stage">
+          <header class="specimen-heading">
+            <div><p class="specimen-eyebrow">Interactive plate · 01</p><h3 id="specimen-title">Chocolate with sprinkles</h3></div>
+            <span class="specimen-kind">3D specimen</span>
+          </header>
+          <div class="specimen-viewport" id="donut-viewport" aria-label="Interactive three-dimensional doughnut. Drag to rotate, scroll or pinch to zoom.">
+            <div class="specimen-loading" id="donut-status" role="status">Loading the Blender specimen…</div>
+            <div class="specimen-labels" id="donut-labels" aria-hidden="true"></div>
+          </div>
+          <div class="specimen-toolbar">
+            <span>Drag to rotate · Scroll or pinch to zoom</span>
+            <button type="button" id="donut-reset" disabled>Reset view ↺</button>
+          </div>
+          <div class="specimen-explode">
+            <div class="range-title"><label for="donut-explode">Separate the layers</label><output for="donut-explode" id="donut-explode-value">65%</output></div>
+            <input type="range" id="donut-explode" min="0" max="100" value="65" disabled>
+            <div class="specimen-endpoints"><button type="button" data-explode="0" disabled>Assembled</button><button type="button" data-explode="100" disabled>Exploded</button></div>
+          </div>
+        </div>
+        <aside class="specimen-sidebar" aria-label="Specimen layer controls">
+          <div class="specimen-side-heading"><h3>What's inside?</h3><button type="button" id="donut-all" disabled>Show donut</button></div>
+          <p class="specimen-side-intro">Toggle a layer or inspect it on its own.</p>
+          <div class="specimen-layer" data-layer="sprinkles">
+            <div class="layer-top"><label><input type="checkbox" data-visible="sprinkles" checked disabled><span class="layer-dot candy"></span>Sprinkles</label><button type="button" data-isolate="sprinkles" disabled>Only</button></div>
+            <p>Geometry Nodes places seeded candy instances on the icing. Exported as six material groups.</p>
+          </div>
+          <div class="specimen-layer" data-layer="icing">
+            <div class="layer-top"><label><input type="checkbox" data-visible="icing" checked disabled><span class="layer-dot glaze"></span>Chocolate icing</label><button type="button" data-isolate="icing" disabled>Only</button></div>
+            <p>A draped parametric surface follows the dough and forms irregular drips.</p>
+          </div>
+          <div class="specimen-layer" data-layer="dough">
+            <div class="layer-top"><label><input type="checkbox" data-visible="dough" checked disabled><span class="layer-dot baked"></span>Baked dough</label><button type="button" data-isolate="dough" disabled>Only</button></div>
+            <p>An irregular toroidal mesh: a mathematical ring made gently imperfect.</p>
+          </div>
+          <div class="specimen-layer reference" data-layer="torus">
+            <div class="layer-top"><label><input type="checkbox" data-visible="torus" checked disabled><span class="layer-dot reference-dot"></span>Reference torus</label><button type="button" data-isolate="torus" disabled>Only</button></div>
+            <p>The idealized geometry underneath the idea. A comparison, not an edible layer.</p>
+          </div>
+          <label class="annotation-toggle"><input id="donut-annotations" type="checkbox" checked disabled> Show annotations</label>
+        </aside>
+      </section>
+      <p class="anatomy-note">Interactive model exported from Blender · <a href="assets/donut-exploded.glb" download>Download GLB</a>. Web lighting and dough color are approximations of the original Cycles materials.</p>
+      <div class="anatomy-text">
+        <h3>One pastry, three construction problems.</h3>
+        <p>The physical layers also tell the story of how the object is built with code: a parametric dough surface, a second surface constructed around it, and hundreds of instances distributed using seeded rules. The reference torus lets us compare the ideal geometry with the organic result.</p>
+      </div>
+    </section>
+    <section class="note endnote" id="endnote" aria-labelledby="endnote-title">
+      <div>
+        <h2 id="endnote-title">Endnote.</h2>
+      </div>
+      <div>
+        <p>I thought I was just making a doughnut.</p>
+        <p>As usual, one thing led to another. 🍩</p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="shell"><a href="../../index.html">DERAILED.</a><span>One thing led to another.</span><a href="#title">Back to top ↑</a></div>
+  </footer>
+  <script type="module" src="anatomy.js"></script>
+</body>
+</html>
+

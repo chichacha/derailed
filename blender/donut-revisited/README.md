@@ -1,0 +1,337 @@
+# Donut Revisited — 2021 → 2026 🍩
+
+One donut. Five years later. This time, with Python.
+
+An original procedural reconstruction inspired by Chi's own 2021 donut render.
+The first study is one pink frosted donut in a Cycles portrait studio, with
+editable candy instances, seeded drips, a baked-dough material and palette controls.
+
+## Run in Blender
+
+1. Check out the feature branch and open this folder in Positron.
+2. Open `config.py`, choose a palette, seed and sprinkle style, then save.
+3. Open Blender's **Scripting** workspace. In the Text Editor use **Text > Open**
+   to open the external `build.py` file in this folder. (Do not paste it into an
+   unsaved text block; relative paths are needed.)
+4. Select **Run Script** (Alt-P). It builds a new independent scene. Your other
+   scenes are not deleted. Every re-run creates another scene, so remove old
+   generated scenes manually once you no longer need them.
+5. Press Numpad 0 for the camera view; F12 renders the still in Cycles.
+   To start with a quick preview, reduce RESOLUTION to 512 and CYCLES_SAMPLES
+   to 24–32. Increase for your final still.
+6. Select `03 | Procedural sprinkles` and open Geometry Nodes to inspect the
+   live instance graph. The source is a point mesh with orientation, colour
+   and shape attributes. The node graph builds pearls and rods and assigns
+   materials; edit the settings in config.py and rebuild to change the points.
+
+If the Blender build lacks a denoiser, set DENOISE=False and increase samples.
+The script does not configure your GPU; choose your rendering devices in Blender
+Preferences if desired.
+
+## Decoration controls
+
+| Control | What to change |
+|---|---|
+| SEED | Reproducible dough, icing and candy variation |
+| PALETTE | Any named palette in palettes.json |
+| DOUGH_IRREGULARITY | Small baked-shape perturbations |
+| ICING_DRIP_STRENGTH | Set 0 for a simple icing boundary; increase for drips |
+| SPRINKLE_COUNT | Target count; very high counts may not fit |
+| SPRINKLE_STYLE | rods, pearls or mixed |
+| COLOUR_RULE | confetti (seeded colours) or bands (angular sectors) |
+| SPRINKLE_RADIUS / HALF_LENGTH | Candy dimensions |
+| MAJOR_RADIUS / MINOR_RADIUS | Torus proportions (major must exceed minor) |
+| CAMERA_AZIMUTH / ELEVATION | Portrait angle |
+| PALETTE JSON | Custom icing, backdrop and sprinkle hex colours |
+
+The controls assume small variations around the default donut proportions;
+very large changes could require studio reframing or revised candy spacing.
+Placement rejects nearby centres but doesn't guarantee no rod intersections.
+The icing is a designed surface, not a fluid simulation.
+
+## Files
+
+- `config.py` — creative controls
+- `donut_surface.py` — shared toroidal surface, drip functions, normals
+- `dough.py` — closed baked mesh
+- `icing.py` — open parametric surface with thickness and soft edges
+- `materials.py` — procedural shaders, linear RGB conversion and material palette
+- `sprinkles.py` — seeded area-weighted sampling, point attributes, live Geometry Nodes
+- `studio.py` — camera, three area lights, ground and Cycles render settings
+- `build.py` — orchestrates the scene
+- `batch_bake.py` — renders a queue of flavour recipes and seeds to local PNGs
+- `donut_anatomy.py` — annotated exploded and assembled portrait plates
+- `zero_gravity.py` — six-second zero-gravity motion study with baked physics and Instagram presets
+- `sprinkle_escape.py` — choreographed contact, procedural sprinkle burst and cobalt-blue studio
+- `donut_rabbit_hole.py` — Return of the Donut: a teal portal and escaping ideas
+- `palettes.json` — fourteen colour families (Tokyo Pop and Porcelain inspired by
+  existing DERAILED palettes)
+
+## Batch baking — a dozen donuts
+
+Open `batch_bake.py` in Blender's Text Editor and Run Script. The default
+order is one of each of twelve flavours, using the same teal floor, camera
+and Cycles lighting.
+
+| Flavour | Decoration |
+|---|---|
+| Strawberry | Pastel sprinkles |
+| Classic Chocolate | Original chocolate recipe |
+| Matcha | Original matcha recipe |
+| Vanilla Glaze | Plain glaze |
+| Maple Glaze | Plain maple glaze |
+| Lemon | Yellow and white sprinkles |
+| Blueberry | Purple and white pearls |
+| Raspberry | Berry and cream sprinkles |
+| Salted Caramel | Small salt-like pearls |
+| Cookies & Cream | Dark cookie-like pearls |
+| Birthday Cake | Mixed rainbow sprinkles |
+| Cinnamon Sugar | Fine sugar-like granules and matte coating |
+
+Tokyo Pop and Porcelain remain available for custom orders.
+With SEEDS = [20261219], the batch makes twelve donuts. Each additional seed
+adds a complete dozen, in flavour/seed order. Set USE_FLAVOUR_DECORATIONS =
+False to use the original shared sprinkle controls instead. The optional
+decoration and finish recipes in palettes.json customize the count, style,
+radius and icing shader for batch renders. Salt, cookie bits and cinnamon
+sugar are stylized approximations using the existing procedural geometry.
+
+- OUTPUT_PRESET = "instagram_reel" makes 1080 × 1920 stills for the vertical
+  montage. Use "instagram_portrait" for 1080 × 1440 standalone posts.
+- BACKGROUND_HEX = "#268579" overrides each palette's backdrop; use None
+  to restore the original individual palette backgrounds.
+- SHOT = "full" centres the donut with comfortable margins. Set "closeup"
+  for an intentional cropped icing detail.
+- PREVIEW = True halves both dimensions at the selected aspect ratio and
+  uses 24 Cycles samples. PREVIEW = False uses config.py's Cycles samples.
+- Edit FLAVOURS, SEEDS and BATCH_NAME for a different collection.
+- MAKE_MP4 = True stitches the exact requested PNGs in flavour/seed order,
+  holding each for HOLD_SECONDS (default .4 seconds, 30 fps, 4.8 seconds
+  for the twelve-image order). No additional Blender animation rendering.
+  Set MAKE_MP4 = False for standalone stills like close-ups.
+- Requires FFmpeg with libx264 for the movie; it looks on PATH and in the
+  usual Homebrew locations, or set FFMPEG_PATH. If unavailable or encoding
+  fails, all PNGs and the ordered slideshow.ffconcat remain on disk.
+- Output: renders/batch-03-dozen/instagram_reel/full/ (full-preview for
+  previews, closeup for close-ups). Previous batches are untouched.
+  Existing PNGs are skipped unless OVERWRITE = True. Use a fresh BATCH_NAME
+  for changed camera, lighting, material or other creative settings.
+  Resolution mismatches in existing PNGs raise an error rather than mixing
+  incompatible frames. The MP4 is regenerated from the current order.
+
+For an installed FFmpeg, run from the output folder to encode manually:
+
+```sh
+ffmpeg -f concat -safe 0 -i slideshow.ffconcat -vf "fps=30,format=yuv420p" -c:v libx264 -crf 18 -movflags +faststart donut-slideshow.mp4
+```
+
+The automatic encoder caps the movie at the exact requested number of frames.
+The manifest repeats the last still so its duration is honored.
+
+All twelve recipes were tested with a small 180 × 320 Cycles render in Blender
+4.3.2 (8 samples, denoising off), and the resulting slideshow was verified at
+30 fps and 4.8 seconds. Final-resolution renders and Blender 5.3 were not
+tested directly.
+
+## Anatomy of a Donut — technical illustration
+
+Open `donut_anatomy.py` as an external script in Blender and Run Script.
+A new independent scene shows a Classic Chocolate donut, with separated
+sprinkle instances, chocolate icing, baked dough and a regular reference
+torus. The reference torus is a construction diagram, not a fourth edible
+layer. The geometry is generated by the same asset modules as the bakery;
+the anatomy-specific studio uses a softer icing finish, warm paper,
+orthographic camera, editable text and leader lines.
+
+- Default: 1080 × 1440 Instagram portrait, Cycles, seed 20261219.
+- VIEW_MODE = "exploded" or "assembled"; the latter aligns the edible
+  components at their original coordinates and omits the reference grid.
+- SHOW_LABELS = False hides the editorial title, labels and guides.
+- LAYER_SPACING controls vertical separation (minimum 1.9).
+- TITLE_FONT and LABEL_FONT accept local font paths; the script tries
+  common system fonts and falls back to Blender's built-in font.
+- PREVIEW = True renders at 540 × 720 and 24 samples.
+- RENDER_STILL = False builds only; press F12 to render or change to True
+  to write a PNG under renders/anatomy/anatomy-001/.
+- SAVE_SCENE = True saves a local editable .blend under scenes/ without
+  overwriting existing files. You can also use File > Save As manually.
+
+For hands-on exploration, use the named Outliner collections to isolate
+the dough, icing, sprinkles, reference and labels. Select a component and
+enter Edit Mode or inspect its modifiers in Properties. The sprinkles
+retain their live Geometry Nodes and source point attributes. Moving or
+sculpting individual layers does not automatically reposition the
+sprinkles, and manual edits do not write back to Python. Rerunning creates
+a fresh scene. Annotation lines are generated at build time, not constrained
+to edited geometry.
+
+Tested in Blender 4.3.2 at 1080 × 1440 (exploded, 64 Cycles samples,
+denoising disabled) and 540 × 720 (assembled). Blender 5.3 was not
+available for direct testing.
+
+## Donut Family — a knolling plate
+
+Open `donut_family.py` as an external script and Run Script. This is a
+separate portrait scene with six different modeled forms, not six palette
+changes on one torus. `family_shapes.py` contains the reusable builders.
+
+| Shape | Geometry |
+|---|---|
+| glazed_ring | Existing irregular parametric torus, glazed shader |
+| french_cruller | Twisted periodic fluting on a toroidal surface |
+| jelly_filled | Closed flattened bun with a dimple and exposed jam plug |
+| old_fashioned | Scalloped cake torus, recessed caramelized crease |
+| maple_bar | Rounded superellipse bun and separate frosting surface |
+| twist | Pair of capped tubular helical sweeps |
+
+- Default: 1080 × 1440 Instagram portrait, 2 columns by 3 rows, Cycles,
+  overhead orthographic camera and editable typography.
+- LAYOUT = "single", SINGLE_SHAPE = "french_cruller" isolates one model.
+- Edit SHAPES, CRULLER_FLUTES, CRULLER_DEPTH, TWIST_TURNS and SEED.
+- TITLE_FONT and LABEL_FONT accept paths (relative to script or absolute).
+- PREVIEW = True uses half resolution and 24 samples.
+- RENDER_STILL = True writes to renders/donut-family/family-001/.
+  Otherwise build only, then press F12 to render.
+- SAVE_SCENE = True saves an editable .blend in scenes/ without overwriting.
+- Each type is isolated in its own Outliner collection for manual editing.
+
+The models are stylized mathematical approximations. Glaze and powdered
+sugar are shaders rather than simulations; the jelly plug shows a filling
+at the surface, not a modeled internal cavity. The twist strands overlap
+intentionally and are not fused into one solid. Relative sizes are
+illustrative rather than measured. The existing bakery and anatomy scripts
+are unchanged.
+
+Tested in Blender 4.3.2 with a six-object Cycles portrait preview; denoising
+was disabled on the test machine. Blender 5.3 was not tested directly.
+
+## Motion Lab — Zero G 001
+
+Open `zero_gravity.py` as an external script in Blender and Run Script.
+The script makes a new scene with four donuts from the existing asset modules,
+a soft neutral studio, and zero gravity. A short kinematic launch supplies
+initial velocities to Blender's rigid-body solver. The dough is the rigid body;
+icing and sprinkle geometry follow it. The collision hull approximates the
+donut's outer shape (other objects cannot pass through the hole).
+
+The solver runs before playback and samples the motion into transform
+keyframes. This means the baked animation can be scrubbed and saved in a
+.blend without relying on a live physics cache. To change the physics or
+launch parameters, edit the script and rerun it. It is not a seamless loop.
+
+- Press Numpad 0 to view the camera, then Space to play the timeline.
+- Edit FPS, DURATION, MOTION_SPEED, and the per-donut recipes to experiment.
+- The default is OUTPUT_PRESET = "instagram_reel", 1080 × 1920 at 30 fps
+  (180 frames for six seconds). Use "preview" for 540 × 960 at the same
+  aspect ratio. The shared OUTPUT_PRESETS dictionary is in config.py:
+  instagram_square (1080 × 1080), instagram_portrait (1080 × 1440),
+  instagram_reel (1080 × 1920), preview (540 × 960), and
+  desktop_4k (3840 × 2160).
+- The camera fits the entire baked motion with FRAME_MARGIN on each edge.
+  The launch positions are staggered for vertical composition, and remain
+  consistent across presets. The original square still builder and batch
+  bakery continue to use their existing RESOLUTION settings.
+- EEVEE is the default engine; choose CYCLES for a final render if desired.
+- By default RENDER_ANIMATION is false: the script builds the scene only.
+  Use Render > Render Animation when ready, or set RENDER_ANIMATION = True and rerun.
+- PNG output goes into renders/zero-gravity/zero-g-001/instagram_reel-30fps/frame_0001.png
+  and onward. Preset and frame rate have separate output folders; use a new
+  TAKE for other changed settings. Existing PNGs are skipped.
+- OUTPUT_FORMAT = "MP4" requests an H.264 movie instead, if supported by
+  the installed Blender build. PNG sequences are safer for long renders.
+- Optional conversion of the PNG sequence using FFmpeg (if installed):
+
+```sh
+ffmpeg -framerate 30 -i blender/donut-revisited/renders/zero-gravity/zero-g-001/instagram_reel-30fps/frame_%04d.png -c:v libx264 -pix_fmt yuv420p blender/donut-revisited/renders/zero-gravity/zero-g-001/instagram_reel-30fps/zero-g-001-instagram_reel-30fps.mp4
+```
+
+The new scene can be saved locally with File > Save As; other scenes are not
+deleted. The render directory stays Git-ignored.
+
+## Motion Lab — Sprinkle Escape 001
+
+Open `sprinkle_escape.py` as an external script in Blender and Run Script.
+Two seeded donuts approach, touch at the choreographed impact (2 seconds),
+and recoil as their sprinkles release into a cobalt-blue studio. The sprinkle
+point mesh retains the original candy shape, scale and material group.
+Geometry Nodes uses the scene frame, a per-sprinkle release frame, launch
+velocity, and spin to switch from attached to airborne candy and move it
+through space. The release is scripted, not a collision detector or granular
+physics solver; the slowing is an artistic drag control, and candy can drift
+out of frame. No simulation cache is needed; scrub to any frame.
+
+- FPS = 30, DURATION = 6, OUTPUT_PRESET = "instagram_reel" (1080 × 1920).
+- Use OUTPUT_PRESET = "preview" for 540 × 960 testing.
+- Edit IMPACT_SECONDS, RELEASE_WINDOW, RELEASE_FRACTION, BURST_SPEED, DRAG,
+  BACKGROUND_HEX, FLAVOURS and SEEDS to explore the motion.
+- The default build does not render. Switch to Layout, enter the camera
+  view, then play or scrub. Timeline markers identify the narrative beats.
+- EEVEE is the default; choose CYCLES for final rendering if desired.
+- Set RENDER_ANIMATION = True or select Render > Render Animation.
+  OUTPUT_FORMAT = "PNG" saves to
+  renders/sprinkle-escape/escape-001/instagram_reel-30fps/frame_0001.png
+  and onward; change TAKE when rendering a revised version.
+  MP4 requests an H.264 movie if supported by the installed Blender build.
+- The sample counts for the default configuration are 960 initial candy
+  instances, of which 933 release (the fraction is probabilistic and seeded).
+
+Optional encode after the PNG render, with FFmpeg installed:
+
+```sh
+ffmpeg -framerate 30 -i blender/donut-revisited/renders/sprinkle-escape/escape-001/instagram_reel-30fps/frame_%04d.png -c:v libx264 -pix_fmt yuv420p blender/donut-revisited/renders/sprinkle-escape/escape-001/instagram_reel-30fps/escape-001.mp4
+```
+
+## Motion Lab — Return of the Donut: Down the Rabbit Hole
+
+Open `donut_rabbit_hole.py` in Blender's Text Editor and Run Script.
+This alternate take on Sprinkle Escape uses one strawberry donut (seed
+20261219), a real opening in a matte teal floor, a recessed shaft with a
+rounded edge, and a curved teal backdrop. Side lighting creates actual
+shadows and tonal variation. The donut begins above the portal, drops and
+tumbles through the opening, and its sprinkles rise and disperse like ideas.
+The camera tilts and pushes closer as the scene progresses.
+
+The descent is animated deliberately, not a rigid-body or fluid simulation.
+The same seeded Geometry Nodes fields from sprinkle_escape.py handle candy
+release. Existing Zero G and Sprinkle Escape scripts are unchanged. The
+scene is not a seamless loop; the final shot is the empty opening and a
+drifting candy cloud, and some candy intentionally travels off-screen.
+
+- Default: seven seconds, 30 fps, 210 frames, 1080 × 1920 Reel.
+- OUTPUT_PRESET = "preview" uses 540 × 960 with the same composition.
+- Edit FLOOR_HEX, WALL_HEX, TUNNEL_HEX, FLAVOUR, SEED, RELEASE_SECONDS,
+  RELEASE_WINDOW, RELEASE_FRACTION, and BURST_SPEED for art direction.
+- RENDER_ANIMATION = False builds the scene only; switch to Layout to
+  scrub, and use Render > Render Animation when ready.
+- PNG output: renders/rabbit-hole/rabbit-hole-001/instagram_reel-30fps/
+  (or preview-30fps/). Use a new TAKE when changing creative settings.
+  OUTPUT_FORMAT = "MP4" requests H.264 if the installed Blender supports it.
+- The render and .blend files remain local and Git-ignored.
+
+## Saving and publishing
+
+Both SAVE_SCENE and RENDER_STILL are false initially. Enable them for automatic
+local output under scenes/ and renders/, or save via Blender's normal UI. Existing
+automatically named .blend files are not overwritten. Working files, backups and
+renders are ignored by Git; back them up independently.
+
+For publication, select finished web-optimized images (or a film embed) and copy
+them into an exhibition under experiments/. The production folder is not a
+published gallery.
+
+Terminal alternative, with Blender on PATH:
+
+```sh
+blender --background --python-exit-code 1 --python blender/donut-revisited/build.py
+```
+
+## Validation
+
+Tested with Blender 4.3.2: default seeded build produced 480 candy points and a
+Cycles preview with the expected materials and camera. This Linux build lacks
+OpenImageDenoise, so preview denoising was disabled. Blender 5.3 was not available
+for direct testing. Rendering and animation remain local; no public exhibit is
+created yet.
+
+Future studies: floating donuts, icing variations, meaningful data-driven
+decoration and animation. Keep the first render simple and enjoy it.
