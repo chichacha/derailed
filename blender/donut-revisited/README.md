@@ -506,3 +506,19 @@ colour keyframes vary with both distance and time, and all icing colours
 match at the loop boundary. EEVEE scene setup was verified; the headless
 test renderer reported EGL context errors, so EEVEE image output needs
 checking in your desktop Blender.
+
+## Camera studies
+
+Build Chromatic Pastries with RENDER_ANIMATION = False, or run Donut Composer.
+In the resulting scene open gentle_orbit.py in Blender's Text Editor and run it.
+Use View → Cameras → Active Camera in the 3D viewport, then play the timeline.
+
+- MOVE = "orbit" swings 8 degrees either way around the pastry centre.
+- MOVE = "dolly" moves the lens closer and back without changing focal length.
+
+Edit MOVE and run again to switch. Each movement has its own reusable perspective
+camera and cube pivot. Choose Studio | camera in Scene Properties to go back.
+The rig uses pastry bounds, so the cursor and original camera can stay anywhere.
+Rerun after changing the timeline, aspect ratio or layout. The camera loops once
+over the full scene frame range. No render starts automatically. Choose a fresh
+output path before rendering another take to avoid replacing earlier frames.
