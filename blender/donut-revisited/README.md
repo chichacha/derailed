@@ -432,3 +432,54 @@ accent palettes, seeds, placement positions, and actual topping counts) in
 `renders/donut-composer/`. Set `PREVIEW = False` for final renders; use a unique
 `TAKE` or explicitly enable `OVERWRITE` to replace a previous render. Outputs remain
 ignored by Git. Set `DENOISE = False` if the Blender build lacks a denoiser.
+
+
+## Chromatic Pastries — seamless colour studies
+
+Open `chromatic_pastries.py` as an external file in Blender's Text Editor and
+Run Script. It reuses the composer to build 60 stationary doughnuts in a
+six-column honeycomb, with the super sampler and a pastel pink studio.
+The suggested palette is an approximation; copy the exact HUE_START,
+SATURATION, LIGHTNESS and BACKGROUND_HEX from your favourite still recipe.
+Set those controls to None to inherit them from your local donut_composer.py.
+Other composer details (stripe geometry, accent rule, spacing, etc.) are
+inherited. The camera is top-down, and the canvas is a 9:16 Reel.
+
+| ANIMATION_STYLE | Effect |
+| --- | --- |
+| `hue_rotation` | All icing hues make a full turn around the colour wheel; relative hue spacing stays fixed. |
+| `saturation_pulse` | Colours pulse between SATURATION_RANGE endpoints and back. |
+| `lightness_pulse` | HSL lightness pulses between LIGHTNESS_RANGE endpoints and back. |
+| `colour_wave` | A saturation wave travels down the honeycomb rows. |
+
+`HUE_ROTATIONS` must be a nonzero whole number (negative reverses direction).
+`ANIMATE_ACCENTS = True` additionally animates coloured candy and piping,
+including live Geometry Nodes sprinkle materials; very light and neutral
+accents remain fixed. Dough, background, geometry, camera and lights remain
+unchanged. Material Base Color sockets receive ordinary Blender keyframes in
+scene-linear RGB, calculated from sRGB HSL. No frame handler or script needs
+to run during rendering. The duplicate endpoint is keyed at frame 145, but
+only frames 1–144 are rendered for the default 6-second, 24 fps loop.
+
+- `PREVIEW = True`: 540 × 960, up to 24 Cycles samples.
+- `PREVIEW = False`: 1080 × 1920, 64 samples by default.
+- `RENDER_ANIMATION = False`: build the scene, switch to Layout, use Material
+  Preview or Rendered shading, and scrub the timeline before rendering.
+- Choose Render > Render Animation to render the whole loop (or set
+  `RENDER_ANIMATION = True` before running). Rendering may take a while.
+- Default `OUTPUT_FORMAT = "MP4"` outputs an H.264 video without audio.
+  Choose `"PNG"` for individual frames so a long render can be resumed.
+- Output: `renders/chromatic-pastries/<TAKE>/<style>-<preset>-<FPS>fps[-preview]/`.
+  Nonempty output folders get a numbered suffix unless OVERWRITE is enabled.
+  All output remains Git-ignored.
+
+For a PNG sequence at the default 24 fps, run in the output folder:
+
+```sh
+ffmpeg -framerate 24 -start_number 1 -i frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart chromatic-pastries.mp4
+```
+
+The loop was checked with 60 specimens in Blender 4.3.2, including a small
+two-frame H.264 Cycles render and exact equality of the first and extra
+endpoint material colour. A full-resolution six-second render and Blender 5.x
+testing remain local to your machine.
