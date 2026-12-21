@@ -38,4 +38,13 @@ rain[ends_k == ceiling(b$end_utc[1]/3600)*3600] <- 4
 d <- aggregate_local_days(ends_k, data.frame(rain_mm = rain), dates, "Asia/Kathmandu")
 stopifnot(identical(d$rain_mm, c(1, 3)), all(d$day_elapsed_hours == 24))
 
+# Fall-back repeats 01:00 local, but the UTC offsets distinguish the hours.
+# Regression: format a vector of times with ONE scalar timezone, before
+# construction of a data frame/tibble with a repeated timezone column.
+instants <- as.POSIXct(c("2025-11-02 08:00:00", "2025-11-02 09:00:00"),
+                      tz = "UTC")
+labels <- format_hour_start(instants, "America/Vancouver")
+stopifnot(identical(labels$hour_start_local,
+                    c("2025-11-02T01:00:00-0700", "2025-11-02T01:00:00-0800")),
+          all(labels$local_start_date == as.Date("2025-11-02")))
 message("Calendar tests passed.")

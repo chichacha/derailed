@@ -42,3 +42,15 @@ aggregate_local_days <- function(hour_end, measures, dates, timezone) {
   })
   do.call(rbind, result)
 }
+
+# Format one UTC interval vector using exactly one IANA time zone.
+# Keep this separate from tibble construction to avoid column-name masking.
+format_hour_start <- function(hour_start, timezone) {
+  stopifnot(inherits(hour_start, "POSIXct"), is.character(timezone),
+            length(timezone) == 1L, !is.na(timezone),
+            timezone %in% OlsonNames())
+  list(
+    hour_start_local = format(hour_start, "%Y-%m-%dT%H:%M:%S%z", tz = timezone),
+    local_start_date = as.Date(hour_start, tz = timezone)
+  )
+}

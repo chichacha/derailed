@@ -99,7 +99,9 @@ after looking at the actual distributions and validating geographic context.
 The harvester checks complete hourly coverage, units, nonnegative weather
 values and unique city-day and city-hour keys; missing measures stay missing.
 The independent calendar test uses synthetic hourly rain to verify the 2025
-DST transitions, midnight attribution, missing values and fractional offsets.
+DST transitions, midnight attribution, missing values, fractional offsets and
+local time labels across the repeated fall-back hour. Raw API responses are
+cached after source validation, before downstream transformations.
 Run it without any network access or packages:
 
 ```sh

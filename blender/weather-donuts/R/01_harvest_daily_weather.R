@@ -114,6 +114,10 @@ harvest_city <- function(city_id, city, latitude, longitude, weather_timezone) {
     stop(city, ": invalid hourly values.")
   }
 
+  # Save the validated raw source before downstream transformations; if a
+  # later step fails, rerunning can use the original cached API response.
+  if (!file.exists(raw_path) || REFRESH_RAW) writeLines(raw_json, raw_path)
+
   # Source-aligned UTC interval records, with local labels for exploration.
   # Offsets in the string distinguish the repeated fall-back hour.
   hour_start <- as.POSIXct(hour_end - 3600, origin = "1970-01-01", tz = "UTC")
@@ -121,13 +125,16 @@ harvest_city <- function(city_id, city, latitude, longitude, weather_timezone) {
   bounds <- local_day_boundaries(EXPECTED_DATES, weather_timezone)
   keep <- hour_end > bounds$start_utc[1] &
     hour_end - 3600 < tail(bounds$end_utc, 1)
+  # Compute with the scalar function argument BEFORE tibble() recycles it
+  # into a column. Otherwise the data mask shadows weather_timezone with
+  # a vector of time zones, which format.POSIXct() cannot accept.
+  local_labels <- format_hour_start(hour_start, weather_timezone)
   hourly_rows <- bind_cols(
     tibble(
       city_id = city_id, city = city, weather_timezone = weather_timezone,
       hour_start_utc = hour_start, hour_end_utc = hour_stop,
-      hour_start_local = format(hour_start, "%Y-%m-%dT%H:%M:%S%z",
-                                tz = weather_timezone),
-      local_start_date = as.Date(hour_start, tz = weather_timezone)
+      hour_start_local = local_labels$hour_start_local,
+      local_start_date = local_labels$local_start_date
     ),
     measures
   )[keep, ]
@@ -167,7 +174,6 @@ harvest_city <- function(city_id, city, latitude, longitude, weather_timezone) {
   }
   if (anyNA(rows)) warning(city, ": missing measures retained as NA.")
 
-  if (!file.exists(raw_path) || REFRESH_RAW) writeLines(raw_json, raw_path)
   provenance <- tibble(
     city_id = city_id, city = city,
     requested_latitude = latitude, requested_longitude = longitude,
