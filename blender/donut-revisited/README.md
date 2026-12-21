@@ -335,3 +335,59 @@ created yet.
 
 Future studies: floating donuts, icing variations, meaningful data-driven
 decoration and animation. Keep the first render simple and enjoy it.
+
+## Donut Composer — colour, decoration, composition
+
+Open `donut_composer.py` as an external file in Blender's Text Editor and run it. The
+default study creates a dozen doughnuts arranged clockwise in a colour wheel;
+each has a different icing hue and a deliberately bolder, seeded decoration.
+Everything is generated in a fresh scene and each specimen has its own named
+collection and transform parent, so you can move or rotate it manually.
+
+| Creative control | Options |
+| --- | --- |
+| `LAYOUT` | `wheel`, `knolling`, `honeycomb`, `spiral` |
+| `PALETTE_MODE` | `wheel`, `analogous`, `monochrome`, `triadic`, `flavours`, `custom` |
+| `ACCENT_RULE` | `complementary`, `analogous`, `monochrome`, `confetti`, `recipe`, `custom` |
+| `DECORATION_STYLE` | `sampler` (one shape family per specimen), `mixed`, `pearls`, `rings`, `tiles`, `petals`, `shards`, `rods`, `sprinkles`, `none` |
+
+Suggested experiments:
+
+```python
+# A geometric colour study
+LAYOUT = "wheel"
+PALETTE_MODE = "wheel"
+DECORATION_STYLE = "sampler"
+DECORATION_RADIUS = .18
+
+# An editorial knolling plate
+LAYOUT = "knolling"
+COLUMNS = 3
+PALETTE_MODE = "analogous"
+DECORATION_STYLE = "rings"
+OUTPUT_PRESET = "instagram_portrait"
+ROTATION_VARIATION = 0
+
+# A porcelain-inspired pattern study
+LAYOUT = "honeycomb"
+PALETTE_MODE = "custom"
+CUSTOM_ICING_HEX = ["#F1EBDF"]
+ACCENT_RULE = "custom"
+CUSTOM_ACCENT_HEX = ["#12385D", "#477E89", "#829EB1"]
+DECORATION_STYLE = "tiles"
+```
+
+The layout algorithms automatically compute positions using a conservative minimum
+center-to-center separation. The large candy generator samples the actual icing
+surface, aligns the pieces with its local normal, and rejects nearby pieces. It is
+a geometric placement rule rather than a rigid-body simulation; crowded requests
+may place fewer pieces than requested. Larger ornaments are direct editable
+meshes grouped by donut; the `sprinkles` mode uses the existing live Geometry Nodes
+graph instead.
+
+Set `PREVIEW = True` to render at half resolution and up to 24 samples. Set
+`RENDER_STILL = True` to automatically save a PNG and a matching JSON recipe (hues,
+accent palettes, seeds, placement positions, and actual topping counts) in
+`renders/donut-composer/`. Set `PREVIEW = False` for final renders; use a unique
+`TAKE` or explicitly enable `OVERWRITE` to replace a previous render. Outputs remain
+ignored by Git. Set `DENOISE = False` if the Blender build lacks a denoiser.
