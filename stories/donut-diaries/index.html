@@ -43,9 +43,10 @@
     .cover img{aspect-ratio:1;object-fit:cover;border:1px solid #5c8d80}
     .cover figcaption{display:flex;justify-content:space-between;gap:10px;padding:11px 4px 2px;font-size:.75rem;font-weight:650;color:#214e47}
     .note{border-block:1px solid var(--line);padding:44px 0;display:grid;grid-template-columns:.65fr 1.35fr;gap:clamp(24px,5vw,72px)}
-    .note h2,.chapter h2,.contents h2{font-size:clamp(2.3rem,4.7vw,4.4rem);color:var(--chocolate)}
+    .note h2,.chapter h2{font-size:clamp(2.3rem,4.7vw,4.4rem);color:var(--chocolate)}
     .note p+p{margin-top:15px}
     .note p{max-width:680px;font-size:1.05rem}
+    .endnote{margin-bottom:48px}
     .chapter{padding:58px 0 54px}
     .chapter-top{display:grid;grid-template-columns:1fr 1fr;gap:45px;align-items:end;margin-bottom:28px}
     .chapter-top p:last-child{font-size:1rem;color:var(--muted)}
@@ -66,16 +67,6 @@
     .anatomy-note{font-size:.79rem;color:var(--muted);margin-top:12px}
     .model-note{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:17px 20px;margin-top:23px;border:1px dashed #789b91;background:#e6f0e8;color:#28574e;font-size:.9rem}
     .model-note strong{display:block}
-    .contents{border-top:1px solid var(--line);padding:48px 0 66px}
-    .contents h2{margin-bottom:20px}
-    .menu{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
-    .menu li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:18px;padding:19px 0;align-items:center;border-bottom:1px solid var(--line)}
-    .menu .number{font-family:Georgia,serif;font-style:italic;color:var(--red);font-size:2rem;letter-spacing:-.06em}
-    .menu h3{font-size:clamp(1.4rem,2.8vw,2.1rem);margin-bottom:5px}
-    .menu p{font-size:.9rem;color:var(--muted)}
-    .menu .status{font-size:.75rem;font-weight:700;color:var(--muted)}
-    .menu a:hover{color:var(--red)}
-    .menu .open{color:var(--deep)}
     footer{background:var(--chocolate);color:var(--paper);padding:28px 0 31px}
     footer .shell{display:flex;justify-content:space-between;gap:22px;align-items:center;font-size:.82rem}
     footer a{font-weight:700}
@@ -99,8 +90,6 @@
       .ring.icing{height:43px}
       .sprinkle-field{transform:scale(.62);flex-shrink:0}
       .model-note{align-items:start;flex-direction:column;gap:4px}
-      .menu li{grid-template-columns:34px minmax(0,1fr);gap:10px 13px}
-      .menu .status{grid-column:2}
       footer .shell{flex-wrap:wrap}
     }
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cta{transition:none}}
@@ -117,7 +106,7 @@
       <a class="wordmark" href="../../index.html">DERAILED.</a>
       <nav aria-label="Story navigation">
         <a href="../../index.html#stories">All stories</a>
-        <a href="#chapters">Chapters</a>
+        <a href="#anatomy">Anatomy</a>
       </nav>
     </div>
   </header>
@@ -150,7 +139,7 @@
     <section class="chapter" id="anatomy" aria-labelledby="anatomy-title">
       <div class="chapter-top">
         <div>
-          <p class="kicker">Chapter 01 · Geometry &amp; construction</p>
+          <p class="kicker">Geometry &amp; construction</p>
           <h2 id="anatomy-title">Anatomy of a Donut</h2>
         </div>
         <p>Look beneath the frosting. A simple sprinkled doughnut becomes three distinct computational problems: constructing an irregular ring, draping a second surface over it, and distributing hundreds of tiny objects.</p>
@@ -203,15 +192,14 @@
         <p>The physical layers also tell the story of how the object is built with code: a parametric dough surface, a second surface constructed around it, and hundreds of instances distributed using seeded rules. The reference torus lets us compare the ideal geometry with the organic result.</p>
       </div>
     </section>
-    <section class="contents" id="chapters" aria-labelledby="chapters-title">
-      <p class="kicker">The collection</p>
-      <h2 id="chapters-title">On the menu.</h2>
-      <ol class="menu">
-        <li><span class="number" aria-hidden="true">01</span><div><h3><a href="#anatomy">Anatomy of a Donut</a></h3><p>Deconstructing an ordinary pastry, layer by layer.</p></div><a class="status open" href="#anatomy">Read chapter ↑</a></li>
-        <li><span class="number" aria-hidden="true">02</span><div><h3>A Dozen, Please</h3><p>A taxonomy of crullers, rings, filled doughnuts and other delicious variations.</p></div><span class="status">Planned</span></li>
-        <li><span class="number" aria-hidden="true">03</span><div><h3>The Shape of Nothing</h3><p>Holes, topology and the organic side of mathematical geometry.</p></div><span class="status">Planned</span></li>
-        <li><span class="number" aria-hidden="true">04</span><div><h3>Donuts Behaving Badly</h3><p>Escaping sprinkles, imaginary forces and experiments in motion.</p></div><span class="status">Planned</span></li>
-      </ol>
+    <section class="note endnote" id="endnote" aria-labelledby="endnote-title">
+      <div>
+        <h2 id="endnote-title">Endnote.</h2>
+      </div>
+      <div>
+        <p>I thought I was just making a doughnut.</p>
+        <p>As usual, one thing led to another. 🍩</p>
+      </div>
     </section>
   </main>
   <footer>
