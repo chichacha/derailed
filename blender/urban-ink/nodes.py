@@ -1,6 +1,17 @@
 """Editable Geometry Nodes linework, with palette assignments by attribute."""
 import bpy
 
+def int_compare_input(node, name):
+    """Find the integer A/B socket on both old and new Compare layouts."""
+    matches = [socket for socket in node.inputs
+               if socket.name == name and socket.enabled
+               and (socket.type == "INT" or socket.bl_idname.startswith("NodeSocketInt"))]
+    if len(matches) != 1:
+        raise RuntimeError(f"Cannot identify integer Compare socket {name!r}: "
+                           f"{[(s.name, s.type, s.enabled) for s in node.inputs]}")
+    return matches[0]
+
+
 def add_ink_nodes(obj, cfg, materials):
     tree = bpy.data.node_groups.new("Urban Ink | procedural strokes", "GeometryNodeTree")
     tree.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
@@ -34,9 +45,10 @@ def add_ink_nodes(obj, cfg, materials):
         compare = node("FunctionNodeCompare", f"Colour group {i}", x, -270)
         compare.data_type = "INT"
         compare.operation = "EQUAL"
-        # The INT sockets are A and B at indices 2 and 3.
-        link(attr.outputs["Attribute"], compare.inputs[2])
-        compare.inputs[3].default_value = i
+        # Older Blender versions expose all type-specific sockets, while
+        # newer versions expose just the active A/B pair. Never use indices.
+        link(attr.outputs["Attribute"], int_compare_input(compare, "A"))
+        int_compare_input(compare, "B").default_value = i
         assign = node("GeometryNodeSetMaterial", material.name, x)
         assign.inputs["Material"].default_value = material
         link(previous, assign.inputs["Geometry"])
