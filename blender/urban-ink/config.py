@@ -1,7 +1,7 @@
 """Urban Ink — edit these controls before running build.py."""
 
 LOCATION = "shibuya"
-PALETTE = "Porcelain"
+PALETTE = "Tokyo Pop"
 RULE = "confetti"  # area | compact | type | confetti | mono
 SEED = 42
 OUTPUT = "buildings"  # buildings | geometry_nodes (ink outlines) | grease_pencil
