@@ -13,8 +13,14 @@ Urban Cutouts Greater Tokyo. No duplicate data, no inferred building heights.
 5. Choose **Run Script** (Alt-P). The script creates a new isolated scene,
    leaving your previous scenes untouched.
 6. Press Numpad 0 for the orthographic camera view, then F12 to render.
-   Use rendered/material preview to see the colours. In the Geometry Nodes
-   editor, select the footprint object and examine the generated node group.
+   Use Rendered viewport shading to see the scene lights. For editing nodes:
+   select **Urban Ink | footprint outlines** in the Outliner (not the
+   camera, paper or lights). Confirm the scene is **DERAILED | Urban Ink**
+   (or its numbered copy) and the wrench tab shows **Urban Ink | live strokes**.
+   Open the Geometry Nodes workspace. If the editor is pinned, unpin it;
+   use Modifier mode, not Tool mode. Hover over the node editor and press
+   Home to frame the existing node group. Do not click New: the modifier
+   already has its node tree. OUTPUT must be geometry_nodes, not grease_pencil.
 
 You can edit all Python files in Positron, save them, and run the script again.
 Reload the external build.py text from disk if you edit the entry point itself.
@@ -33,6 +39,16 @@ JSON file in `experiments/urban-cutouts-tokyo/data/`.
 - OUTPUT: geometry_nodes (mesh ink) or grease_pencil (native editable strokes).
 - CENTER_M, CROP_M, MIN_AREA_M2: crop coordinates and footprint filter.
 - STROKE_RADIUS_M: stroke radius, in geographic metres, before scaling.
+- MATERIAL_MODE: lit (default, Principled BSDF ink and paper) or flat (original
+  emission-based look; scene lights have no effect on those materials).
+- CAMERA_ELEVATION, CAMERA_AZIMUTH, CAMERA_ZOOM: initial orthographic framing;
+  elevation 90 = north-up overhead and 60 = oblique. Higher zoom values
+  widen the frame.
+- KEY_POWER, FILL_POWER, RIM_POWER, WORLD_STRENGTH: initial light settings.
+  Select each named area light in the Studio collection and edit its light
+  data (power, color, size) and transform interactively.
+- RENDER_ENGINE: EEVEE or Cycles; COLOR_MANAGEMENT applies to lit mode.
+  Native Grease Pencil retains its own material/stroke pipeline.
 - RENDER_STILL, SAVE_SCENE: optional automatic local output. Both are off
   by default; F12 and File > Save As work normally. Save scene output will not
   overwrite an existing named .blend file without your action.
@@ -47,7 +63,7 @@ JSON file in `experiments/urban-cutouts-tokyo/data/`.
 | geometry.py | One edge mesh with named point attributes; closed rings |
 | nodes.py | Mesh to Curve, circular profile, Curve to Mesh, rule-based Set Material |
 | grease.py | Native Grease Pencil drawing, stroke radius and palette material indices |
-| studio.py | Scene, paper, camera and render settings |
+| studio.py | Scene, paper, camera, three area lights and render settings |
 | build.py | Orchestrate the steps |
 
 Geometry Nodes: the radius is exposed in the modifier. The Named Attribute
@@ -56,8 +72,9 @@ Changing its name changes the colour rule without rebuilding the mesh. Each
 ring's group is constant across every point, allowing the colour to propagate
 through the Curve to Mesh conversion. Native Grease Pencil is a separate
 illustration path: rebuild with config.py when changing its assignment rule.
-The first series focuses on flat ink, not physical ceramic/glass materials
-or animation yet.
+The first series retains the original flat ink option and adds lit linework
+for light, shadow and material experiments; physical building heights are
+still not inferred.
 
 ## Data and credits
 
@@ -80,7 +97,9 @@ The scripts were syntax-checked and smoke-tested in Blender 4.3.2 against
 evaluation produced material assignments across all five area groups; the
 native Grease Pencil drawing contained 112 strokes across the same five
 groups. Blender 5.3 is the intended user environment but was not available
-for a direct test. Check the generated scene before publishing.
+for a direct test. Check the generated scene before publishing. The updated studio was
+smoke-tested with the same sampled source in Blender 4.3.2, including an
+active Geometry Nodes modifier, the camera, three lights and a Cycles render.
 
 Optional terminal execution (with Blender on PATH):
 
