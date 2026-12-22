@@ -18,6 +18,11 @@ BACKGROUND = "light"     # "light", "dark" or "none"
 LIGHT_STRENGTH = 1.0     # overall brightness of the three lamps
 SHADOW_SOFTNESS = 0.45   # 0.1 = crisp shadows, 1.0 = very soft
 FILL_RATIO = 0.3         # fill compared with key: higher = paler shadows
+RENDER_FOR = "video"     # "video" = EEVEE mp4, "still" = Cycles PNG
+ANIMATION = "wave"       # "none", "wave", "breathe", "equalizer" or "popup"
+ANIM_STRENGTH = 1.0      # how far the pieces move
+LOOP_SECONDS = 4         # length of one seamless loop
+FPS = 30
 GRID = 12                # DISSECTION only: cuts snap to this grid
 ARC_CHANCE = 0.3         # share of blocks cut with an arc
 CIRCLE_CHANCE = 0.25     # share of blocks punched with a circle
@@ -464,39 +469,75 @@ def make_node_group():
         return n
 
     link = ng.links.new
-    gin = node("NodeGroupInput", -800, 0)
-    gout = node("NodeGroupOutput", 600, 0)
-    move = node("GeometryNodeSetPosition", 350, 0)
-    rnd = node("GeometryNodeInputNamedAttribute", -800, -200, data_type="FLOAT")
-    rnd.inputs["Name"].default_value = "piece_random"
-    cen = node("GeometryNodeInputNamedAttribute", -800, -400, data_type="FLOAT_VECTOR")
-    cen.inputs["Name"].default_value = "piece_center"
-    pos = node("GeometryNodeInputPosition", -800, -600)
-    sep = node("ShaderNodeSeparateXYZ", -600, -600)
+    gin = node("NodeGroupInput", -1400, 0)
+    gout = node("NodeGroupOutput", 900, 0)
+    move = node("GeometryNodeSetPosition", 650, 0)
 
-    extra = node("ShaderNodeMath", -550, -200, operation="MULTIPLY")
-    height = node("ShaderNodeMath", -350, -150, operation="ADD")
-    less = node("ShaderNodeMath", -150, -150, operation="SUBTRACT")
-    less.inputs[1].default_value = 1.0
-    lift = node("ShaderNodeMath", 0, -300, operation="MULTIPLY")
-    push = node("ShaderNodeVectorMath", -350, -400, operation="SCALE")
-    xyz = node("ShaderNodeSeparateXYZ", -150, -400)
-    offset = node("ShaderNodeCombineXYZ", 170, -300)
+    def named(name, kind, y):
+        n = node("GeometryNodeInputNamedAttribute", -1400, y, data_type=kind)
+        n.inputs["Name"].default_value = name
+        return n.outputs["Attribute"]
 
-    link(rnd.outputs["Attribute"], extra.inputs[0])
-    link(gin.outputs["Height Variation"], extra.inputs[1])
-    link(gin.outputs["Thickness"], height.inputs[0])
-    link(extra.outputs[0], height.inputs[1])
-    link(height.outputs[0], less.inputs[0])
+    def calc(operation, a, b=None):
+        n = node("ShaderNodeMath", -500, len(ng.nodes) * -40, operation=operation)
+        for socket, value in zip(n.inputs, (a, b)):
+            if isinstance(value, (int, float)):
+                socket.default_value = value
+            elif value is not None:
+                link(value, socket)
+        return n.outputs[0]
+
+    rnd = named("piece_random", "FLOAT", -200)
+    centre = named("piece_center", "FLOAT_VECTOR", -400)
+    pos = node("GeometryNodeInputPosition", -1400, -600)
+    sep = node("ShaderNodeSeparateXYZ", -1200, -600)
     link(pos.outputs[0], sep.inputs[0])
-    link(sep.outputs["Z"], lift.inputs[0])     # 0 on the bottom, 1 on the top
-    link(less.outputs[0], lift.inputs[1])
-    link(cen.outputs["Attribute"], push.inputs[0])
-    link(gin.outputs["Spread"], push.inputs["Scale"])
+    where = node("ShaderNodeSeparateXYZ", -1200, -400)
+    link(centre, where.inputs[0])
+
+    # t goes once round the circle per loop, so every motion repeats exactly.
+    frame = node("GeometryNodeInputSceneTime", -1400, 200).outputs["Frame"]
+    t = calc("MULTIPLY", calc("SUBTRACT", frame, 1),
+             2 * math.pi / (LOOP_SECONDS * FPS))
+    k = ANIM_STRENGTH
+    lift_all, grow, spread = 0.0, 0.0, 0.0
+
+    def pulse(angle, sharpness):
+        return calc("POWER", calc("MAXIMUM", calc("SINE", angle), 0.0), sharpness)
+
+    if ANIMATION == "wave":          # a ripple crossing from corner to corner
+        along = calc("ADD", where.outputs["X"], where.outputs["Y"])
+        along = calc("MULTIPLY", along, 4.0 / (SIZE * (1 + TALL) / 2))
+        lift_all = calc("MULTIPLY", pulse(calc("SUBTRACT", t, along), 3), 0.6 * k)
+    elif ANIMATION == "breathe":     # opens up, then closes again
+        swing = calc("SUBTRACT", 1.0, calc("COSINE", t))
+        spread = calc("MULTIPLY", swing, 0.07 * k)
+    elif ANIMATION == "equalizer":   # each piece rises to its own rhythm
+        angle = calc("ADD", t, calc("MULTIPLY", rnd, 2 * math.pi))
+        grow = calc("MULTIPLY", calc("ADD", calc("SINE", angle), 1.0), 0.3 * k)
+    elif ANIMATION == "popup":       # pieces jump out and settle, one by one
+        jump = pulse(calc("ADD", t, calc("MULTIPLY", rnd, 2 * math.pi)), 6)
+        lift_all = calc("MULTIPLY", jump, 0.9 * k)
+        spread = calc("MULTIPLY", jump, 0.1 * k)
+    elif ANIMATION != "none":
+        raise ValueError(f"Unknown ANIMATION: {ANIMATION}")
+
+    height = calc("ADD", gin.outputs["Thickness"],
+                  calc("MULTIPLY", rnd, gin.outputs["Height Variation"]))
+    height = calc("ADD", height, grow)
+    # Position Z is 0 on the bottom and 1 on the top of each piece.
+    z = calc("MULTIPLY", sep.outputs["Z"], calc("SUBTRACT", height, 1.0))
+    z = calc("ADD", z, lift_all)
+
+    push = node("ShaderNodeVectorMath", 100, -400, operation="SCALE")
+    link(centre, push.inputs[0])
+    link(calc("ADD", gin.outputs["Spread"], spread), push.inputs["Scale"])
+    xyz = node("ShaderNodeSeparateXYZ", 280, -400)
     link(push.outputs[0], xyz.inputs[0])
+    offset = node("ShaderNodeCombineXYZ", 460, -300)
     link(xyz.outputs["X"], offset.inputs["X"])
     link(xyz.outputs["Y"], offset.inputs["Y"])
-    link(lift.outputs[0], offset.inputs["Z"])
+    link(z, offset.inputs["Z"])
     link(gin.outputs["Geometry"], move.inputs["Geometry"])
     link(offset.outputs[0], move.inputs["Offset"])
     link(move.outputs["Geometry"], gout.inputs["Geometry"])
@@ -525,6 +566,39 @@ def add_studio_lights(col):
                          distance * math.sin(e))
         lamp.rotation_euler = (math.pi / 2 - e, 0, a + math.pi / 2)
         col.objects.link(lamp)
+
+
+def setup_render(scene):
+    render = scene.render
+    video = RENDER_FOR == "video"
+    long_side = 1920 if video else 3840
+    render.resolution_x = 2 * round(long_side * min(1, 1 / TALL) / 2)   # even sizes
+    render.resolution_y = 2 * round(long_side * min(1, TALL) / 2)
+    render.resolution_percentage = 100
+    scene.frame_start, scene.frame_end = 1, LOOP_SECONDS * FPS
+    scene.frame_set(1)
+    render.fps = FPS
+    image = render.image_settings
+    if hasattr(image, "media_type"):          # Blender 5.0 and newer
+        image.media_type = "VIDEO" if video else "IMAGE"
+    if video:
+        for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):   # name varies
+            try:
+                render.engine = engine
+                break
+            except TypeError:
+                pass
+        scene.eevee.taa_render_samples = 64
+        image.file_format = "FFMPEG"
+        render.ffmpeg.format = "MPEG4"
+        render.ffmpeg.codec = "H264"
+        render.ffmpeg.constant_rate_factor = "HIGH"
+    else:
+        render.engine = "CYCLES"
+        scene.cycles.samples = 256
+        scene.cycles.use_denoising = True
+        image.file_format = "PNG"
+    render.filepath = f"//{NAME}_{MODE}_{ANIMATION}_"     # next to your .blend
 
 
 def main():
@@ -582,9 +656,7 @@ def main():
     sky.inputs["Color"].default_value = (0.6, 0.6, 0.62, 1)
     sky.inputs["Strength"].default_value = 0.35
     bpy.context.scene.world = world
-    render = bpy.context.scene.render             # long side 1920 px
-    render.resolution_x = round(1920 * min(1, 1 / TALL))
-    render.resolution_y = round(1920 * min(1, TALL))
+    setup_render(bpy.context.scene)
     bpy.context.scene.view_settings.view_transform = "Standard"   # truer paint colours
     print(f"{NAME}: {len(pieces)} pieces ({MODE}, seed {SEED})")
 
