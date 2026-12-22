@@ -136,3 +136,35 @@ def dst_transitions(rows, timezone):
         if abs(elapsed - 24) > 1e-6 and abs(delta) > 1e-6:
             changes.append((i, elapsed - 24))
     return changes
+
+
+def monthly_sprinkle_budget(rows, count):
+    """Allocate the rounded annual total across real calendar months.
+
+    Largest remainder apportionment preserves the exact annual count.
+    Unknown rainfall remains separately counted; positions represent months,
+    not individual wet days. Rows must be the sorted full-year load_year output.
+    """
+    months = []
+    for month in range(1, 13):
+        indices = [i for i, row in enumerate(rows)
+                   if date.fromisoformat(row["date"]).month == month]
+        if not indices:
+            raise ValueError(f"Missing month {month} in calendar.")
+        values = [rows[i]["rain_mm"] for i in indices if rows[i]["rain_mm"] is not None]
+        months.append(dict(month=month, start=indices[0], end=indices[-1]+1,
+                           rain_mm=math.fsum(values), missing=len(indices)-len(values),
+                           count=0))
+    total = math.fsum(m["rain_mm"] for m in months)
+    if count == 0:
+        return months
+    if total <= 0:
+        raise ValueError("Cannot allocate positive sprinkle count without known rain.")
+    quotas = [count * m["rain_mm"] / total for m in months]
+    for m, quota in zip(months, quotas):
+        m["count"] = math.floor(quota)
+    remaining = count - sum(m["count"] for m in months)
+    order = sorted(range(12), key=lambda i: (-(quotas[i]-months[i]["count"]), i))
+    for i in order[:remaining]:
+        months[i]["count"] += 1
+    return months

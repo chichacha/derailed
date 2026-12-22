@@ -98,7 +98,8 @@ Change the variables at the top of `build_weather_donuts.py`:
 
 | Data | Artist controls | Mapping |
 | --- | --- | --- |
-| Annual known rain (mm) | MM_PER_SPRINKLE = 4.0 | Rounded annual total / shared scale = number of candy sprinkles; positions and colors are reproducible, not daily observations |
+| Annual known rain (mm) | MM_PER_SPRINKLE = 4.0 | Rounded annual total / shared scale = number of candy sprinkles |
+| Monthly known rain (mm) | SPRINKLE_DISTRIBUTION = "monthly" | Allocate annual count in proportion to each month’s rainfall; scatter within its calendar sector |
 | Requested latitude | GLAZE_POLAR, GLAZE_EQUATOR | Linear RGB interpolation by 1 − abs(latitude)/90; warmer at the equator |
 | Requested longitude | LONGITUDE_TEXTURE, DOUGH_PORE_SCALE | Procedural dough pore frequency increases from west to east |
 | DST transitions | DST_GLITCH, GLITCH_STRENGTH, GLITCH_WIDTH_DAYS | Localized angular step in the glaze edge, centered on each detected transition date |
@@ -106,12 +107,30 @@ Change the variables at the top of `build_weather_donuts.py`:
 | Typography | CITY_FONT, YEAR_FONT, CITY_FONT_SIZE, YEAR_FONT_SIZE | Separate editable Blender text objects; use local font files or None |
 
 The annual count is deliberately linear: approximately one sprinkle per 4 mm
-by default, regardless of city or year. Dates are not encoded in sprinkle
-positions. Missing rain days are counted and reported separately, not filled
-with zero; the labels include a known-total marker when days are missing.
-The script refuses to silently cap or under-pack sprinkle counts. If a city
-is too wet, increase MM_PER_SPRINKLE for all cities (or adjust sprinkle geometry).
-MAX_SPRINKLES is a configurable safety limit.
+by default, regardless of city or year. The default SPRINKLE_DISTRIBUTION
+is "monthly": January starts at 12 o'clock, then months progress clockwise.
+Month sectors follow the actual number of days, including leap-year February.
+Largest-remainder allocation distributes the rounded annual count in
+proportion to each month's known rainfall, so the counts sum exactly to the
+annual count and dry months get zero. Positions and colors are reproducibly
+random within each month, not individual daily observations.
+Switch to "scattered" for the previous uniform-around-the-ring placement.
+SHOW_MONTH_TICKS=True adds optional calendar reference marks.
+
+Missing rain days are counted and reported separately, not filled with
+zero; the labels include a known-total marker when days are missing.
+The monthly known rainfall, missing-day count and (in monthly mode) actual
+sprinkle allocation are available as custom properties on each city-year
+parent Empty, ordered January to December. The console also reports the
+monthly counts in monthly mode.
+
+Monthly clustering requires smaller candies: SPRINKLE_LENGTH=.050,
+SPRINKLE_RADIUS=.010 and SPRINKLE_GAP=.060 by default. The script refuses to
+silently cap or under-pack sprinkle counts or move them to another month.
+If a month is too wet to fit, increase MM_PER_SPRINKLE for all cities
+(or reduce sprinkle dimensions and gap together). MAX_SPRINKLES is a
+configurable safety limit. Monthly and scattered renders have distinct
+output filenames.
 
 Latitude and longitude come from the requested city coordinates in the JSON
 cities/provenance metadata, not the ERA5 grid centroid. Both hemispheres use
@@ -150,7 +169,8 @@ data and set YEAR and CITY_IDS. Raw/refined files remain ignored.
 
 `python blender/weather-donuts/test_weather_data.py` checks the date contract,
 leap years, unknown values, duplicate/missing dates, rain count, geographic
-factors and DST without Blender, R or a network connection.
+factors, monthly allocation (including leap years, rounding and missing values)
+and DST without Blender, R or a network connection.
 
 ## Validation
 

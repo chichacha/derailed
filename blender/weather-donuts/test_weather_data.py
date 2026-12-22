@@ -91,6 +91,39 @@ class WeatherDataTests(unittest.TestCase):
         self.assertEqual(wd.dst_transitions(rows, "America/Vancouver"), [(67,-1),(305,1)])
         self.assertEqual(wd.dst_transitions(rows, "Asia/Tokyo"), [])
 
+    def test_monthly_allocation(self):
+        rows = self.rows()[:365]
+        for row in rows:
+            row["rain_mm"] = 0
+        for i, rain in ((0, 200), (31, 20), (59, 10), (60, None)):
+            rows[i]["rain_mm"] = rain
+        count, total, missing = wd.sprinkle_budget(rows, 4)
+        months = wd.monthly_sprinkle_budget(rows, count)
+        self.assertEqual((count, total, missing), (58, 230, 1))
+        self.assertEqual([m["count"] for m in months], [50, 5, 3]+[0]*9)
+        self.assertEqual(sum(m["count"] for m in months), count)
+        self.assertEqual(months[2]["missing"], 1)
+        self.assertEqual((months[1]["start"], months[1]["end"]), (31, 59))
+        self.assertEqual(months[-1]["end"], 365)
+
+    def test_monthly_rounding_and_leap_year(self):
+        rows = self.rows(2024)[:366]
+        for row in rows:
+            row["rain_mm"] = 0
+        for i in (0, 31, 60):
+            rows[i]["rain_mm"] = 2
+        count, _, _ = wd.sprinkle_budget(rows, 4)
+        months = wd.monthly_sprinkle_budget(rows, count)
+        self.assertEqual([m["count"] for m in months], [1, 1, 0]+[0]*9)
+        self.assertEqual((months[1]["start"], months[1]["end"]), (31, 60))
+        self.assertEqual(months[-1]["end"], 366)
+        for row in rows:
+            row["rain_mm"] = None
+        count, _, _ = wd.sprinkle_budget(rows, 4)
+        months = wd.monthly_sprinkle_budget(rows, count)
+        self.assertEqual(sum(m["count"] for m in months), 0)
+        self.assertEqual(sum(m["missing"] for m in months), 366)
+
 
 if __name__ == "__main__":
     unittest.main()
