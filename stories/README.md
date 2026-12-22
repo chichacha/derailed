@@ -12,6 +12,7 @@ Some stories are playful. Some are analytical. Some are simply a way of paying c
 
 | Story | Detour | Format |
 | :--- | :--- | :--- |
+| [The Donut Diaries](https://chichacha.github.io/derailed/stories/donut-diaries/) | Diner nostalgia, procedural geometry and the anatomy of an ordinary pastry | Illustrated story series |
 | [Full Circle — My First Wreath](https://chichacha.github.io/derailed/stories/full-circle-wreath/) | Botany, geometry and the art of arranging greenery | Interactive story and composer |
 | [How did Vancouver move one hour away from Seattle?](https://chichacha.github.io/derailed/stories/vancouver-seattle/) | Clocks, coordinates and the geography of time | Interactive explainer |
 | [Who is leading the sardines?](https://chichacha.github.io/derailed/stories/sardine-lab/) | Collective behaviour and emergent movement | Interactive simulation |
