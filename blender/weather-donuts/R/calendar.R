@@ -54,3 +54,35 @@ format_hour_start <- function(hour_start, timezone) {
     local_start_date = as.Date(hour_start, tz = timezone)
   )
 }
+
+
+# Solar algorithms may label an event using a different nominal day than
+# its actual local civil date (especially east of Greenwich). Match each
+# event independently using the instant, not the input/output row label.
+# Expect padded candidate events; missing or unpairable days stay NA.
+align_solar_events <- function(dates, sunrise, sunset, timezone) {
+  stopifnot(inherits(dates, "Date"), !anyNA(dates), !anyDuplicated(dates),
+            timezone %in% OlsonNames(),
+            inherits(sunrise, "POSIXt"), inherits(sunset, "POSIXt"))
+  event_seconds <- function(events, label) {
+    seconds <- as.numeric(as.POSIXct(events))
+    local_dates <- as.Date(as.POSIXct(events), tz = timezone)
+    keep <- is.finite(seconds) & !is.na(local_dates) & local_dates %in% dates
+    # Overlapping padded calculations can produce the exact same event.
+    # Collapse exact duplicates only. Distinct events on the same local
+    # date are ambiguous, so do not arbitrarily choose one.
+    candidates <- unique(data.frame(date = local_dates[keep],
+                                    seconds = seconds[keep]))
+    if (anyDuplicated(candidates$date)) {
+      stop("Multiple distinct ", label, " events for a local date in ", timezone)
+    }
+    candidates$seconds[match(dates, candidates$date)]
+  }
+  rise <- event_seconds(sunrise, "sunrise")
+  set <- event_seconds(sunset, "sunset")
+  hours <- (set - rise) / 3600
+  # At extreme latitudes, a same-date sunrise-to-sunset pair may not
+  # exist (or sunset precedes sunrise). Leave it unknown, not zero.
+  hours[!is.na(hours) & (hours < 0 | hours > 24)] <- NA_real_
+  data.frame(date = dates, daylight_hours = hours)
+}

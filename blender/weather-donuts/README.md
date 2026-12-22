@@ -54,7 +54,11 @@ previous daily-response files separate; no need to delete those files.
 Daylight is independently calculated with
 [suncalc](https://search.r-project.org/CRAN/refmans/suncalc/html/getSunlightTimes.html)
 from sunrise to sunset at the requested city coordinates per local calendar
-date. Sunshine duration still comes from the ERA5 reanalysis. For polar
+date. The calculation uses two days of padding on either side, obtains solar
+events as UTC instants, and independently matches sunrise and sunset by their
+actual local dates. This avoids treating the nominal suncalc date label as
+the civil date in eastern/fractional-offset time zones. Sunshine duration
+still comes from the ERA5 reanalysis. For polar
 locations with no sunrise/sunset, daylight is currently NA rather than a
 fabricated zero.
 
@@ -205,7 +209,8 @@ The harvester checks complete hourly coverage, units, nonnegative weather
 values and unique city-day and city-hour keys; missing measures stay missing.
 The independent calendar test uses synthetic hourly rain to verify the 2025
 DST transitions, midnight attribution, missing values, fractional offsets and
-local time labels across the repeated fall-back hour. Raw API responses are
+local time labels across the repeated fall-back hour, plus solar-event
+local-date alignment for Mumbai and Tokyo. Raw API responses are
 cached after source validation, before downstream transformations.
 Run it without any network access or packages:
 
@@ -215,5 +220,6 @@ Rscript blender/weather-donuts/R/test_calendar.R
 
 The daily JSON retains its original fields plus day_elapsed_hours (schema 1.1).
 No live responses or R execution are bundled; run locally to validate the data.
+
 
 

@@ -47,4 +47,29 @@ labels <- format_hour_start(instants, "America/Vancouver")
 stopifnot(identical(labels$hour_start_local,
                     c("2025-11-02T01:00:00-0700", "2025-11-02T01:00:00-0800")),
           all(labels$local_start_date == as.Date("2025-11-02")))
-message("Calendar tests passed.")
+# Mumbai: a solar calculation can return the sunrise and sunset of
+# two different local days on the same nominal input row.
+# Match by actual local date, even when candidates arrive out of order.
+dates <- as.Date(c("2025-01-01", "2025-01-02", "2025-01-03"))
+rise <- as.POSIXct(c("2025-01-02 01:30:00", "2025-01-01 01:30:00",
+                     "2025-01-01 01:30:00", "2024-12-31 01:30:00"), tz = "UTC")
+set <- as.POSIXct(c("2025-01-01 12:30:00", "2025-01-02 13:00:00",
+                    "2025-01-03 12:30:00", "2024-12-31 12:30:00"), tz = "UTC")
+solar <- align_solar_events(dates, rise, set, "Asia/Kolkata")
+stopifnot(identical(solar$date, dates),
+          identical(solar$daylight_hours, c(11, 11.5, NA_real_)))
+
+# Tokyo: the UTC date of the sunrise is the PRECEDING local date.
+# A padded candidate on Dec 31 is needed to recover Jan 1's sunrise.
+rise <- as.POSIXct(c("2024-12-31 22:00:00", "2025-01-01 22:00:00"), tz = "UTC")
+set <- as.POSIXct(c("2025-01-01 08:00:00", "2025-01-02 08:15:00"), tz = "UTC")
+solar <- align_solar_events(dates, rise, set, "Asia/Tokyo")
+stopifnot(identical(solar$daylight_hours, c(10, 10.25, NA_real_)))
+
+# Multiple distinct sunrises on the same local date must not silently pick one.
+ambiguous <- as.POSIXct(c("2025-01-01 01:00:00", "2025-01-01 01:30:00"), tz = "UTC")
+stopifnot(inherits(try(align_solar_events(dates, ambiguous, set, "Asia/Kolkata"),
+                     silent = TRUE), "try-error"))
+
+message("Calendar and solar alignment tests passed.")
+

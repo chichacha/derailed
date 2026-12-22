@@ -176,21 +176,21 @@ harvest_city <- function(city_id, city, latitude, longitude, weather_timezone) {
   daily <- aggregate_local_days(hour_end, measures, EXPECTED_DATES, weather_timezone)
 
   # Daylight is astronomical, not an accumulation of weather hours.
-  # Calculate sunrise and sunset for the requested city coordinates and local
-  # date independently of the ERA5 grid and DST weather aggregates.
+  # Calculate a padded set of solar events as UTC instants, then assign
+  # each sunrise and sunset by its actual local civil date. The date
+  # column returned by suncalc is a calculation label, not necessarily
+  # the local calendar date of each event (e.g. Mumbai, Tokyo, Sydney).
+  solar_dates <- seq(START_DATE - 2, END_DATE + 2, by = "day")
   solar <- suncalc::getSunlightTimes(
-    date = EXPECTED_DATES, lat = latitude, lon = longitude,
-    keep = c("sunrise", "sunset"), tz = weather_timezone
+    date = solar_dates, lat = latitude, lon = longitude,
+    keep = c("sunrise", "sunset"), tz = "UTC"
   )
-  stopifnot(!anyDuplicated(solar$date))
-  solar_hours <- as.numeric(difftime(solar$sunset, solar$sunrise, units = "hours"))
-  # Polar day/night or unavailable sunrise/sunset remains unknown, not zero.
-  daylight <- solar_hours[match(daily$date, solar$date)]
-  # Validate that both solar events belong to the intended local date.
-  sunrise_date <- as.Date(solar$sunrise, tz = weather_timezone)
-  sunset_date <- as.Date(solar$sunset, tz = weather_timezone)
-  if (any(sunrise_date != solar$date | sunset_date != solar$date, na.rm = TRUE)) {
-    stop(city, ": solar events do not match the local date.")
+  daylight_by_date <- align_solar_events(daily$date, solar$sunrise,
+                                         solar$sunset, weather_timezone)
+  daylight <- daylight_by_date$daylight_hours
+  if (anyNA(daylight)) {
+    warning(city, ": ", sum(is.na(daylight)),
+            " local dates lack a valid sunrise-to-sunset pair; daylight remains NA.")
   }
 
   rows <- as_tibble(daily) |>
@@ -215,7 +215,7 @@ harvest_city <- function(city_id, city, latitude, longitude, weather_timezone) {
     source_timezone = result$timezone, source_utc_offset_seconds = result$utc_offset_seconds,
     start_date = START_DATE, end_date = END_DATE,
     utc_request_start = utc_start, utc_request_end = utc_end,
-    daylight_method = "suncalc sunrise to sunset at city coordinates",
+    daylight_method = "suncalc padded UTC solar events paired by actual local date at city coordinates",
     raw_file = basename(raw_path),
     cached_at_utc = format(file.info(raw_path)$mtime, tz = "UTC", usetz = TRUE)
   )
@@ -243,7 +243,7 @@ payload <- list(
                 license = "CC BY 4.0", start_date = as.character(START_DATE),
                 end_date = as.character(END_DATE),
                 aggregation = "Local civil days from UTC preceding-hour intervals",
-                daylight_method = "suncalc sunrise to sunset at city coordinates"),
+                daylight_method = "suncalc padded UTC solar events paired by actual local date at city coordinates"),
   units = list(rain_mm = "mm", daylight_hours = "h", sunshine_hours = "h",
                precipitation_mm = "mm", snowfall_cm = "cm", day_elapsed_hours = "h"),
   cities = provenance,
@@ -258,4 +258,5 @@ print(weather |> filter(day_elapsed_hours != 24) |>
         select(city, date, day_elapsed_hours))
 message("Saved ", nrow(weather), " city-day rows and ", nrow(hourly_weather),
         " hourly intervals to ", REFINED_DIR)
+
 
