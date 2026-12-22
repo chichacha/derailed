@@ -1,4 +1,4 @@
-"""Isolated scene, orthographic crop, palette background and optional output."""
+"""Isolated studio, editable camera/flyover, palette background and output."""
 import math
 import bpy
 from mathutils import Vector
@@ -43,6 +43,90 @@ def set_render_engine(scene, requested):
     return scene.render.engine
 
 
+def camera_position(target, distance, elevation, azimuth):
+    e, a = map(math.radians, (elevation, azimuth))
+    return (target[0]+distance*math.cos(e)*math.cos(a),
+            target[1]+distance*math.cos(e)*math.sin(a),
+            target[2]+distance*math.sin(e))
+
+
+def setup_camera(scene, rig, cfg, cx, cy, extent):
+    if cfg.CAMERA_TYPE not in ("ORTHO","PERSP"):
+        raise ValueError("CAMERA_TYPE must be ORTHO or PERSP.")
+    if cfg.CAMERA_ANIMATION not in ("none","flyover"):
+        raise ValueError("CAMERA_ANIMATION must be none or flyover.")
+    if cfg.CAMERA_LENS_MM <= 0 or cfg.FPS <= 0 or cfg.FLYOVER_SECONDS <= 0:
+        raise ValueError("Camera lens, FPS and duration must be positive.")
+    if not 0 < cfg.FLYOVER_CLOSEUP <= 1 or not 0 <= cfg.FLYOVER_SWEEP <= 1:
+        raise ValueError("FLYOVER_CLOSEUP must be (0,1]; FLYOVER_SWEEP must be [0,1].")
+    data = bpy.data.cameras.new("Urban Ink | Camera optics")
+    data.type = cfg.CAMERA_TYPE
+    data.lens = cfg.CAMERA_LENS_MM
+    data.sensor_fit = "HORIZONTAL"
+    data.sensor_width = 36
+    data.ortho_scale = extent * cfg.CAMERA_ZOOM
+    # Perspective overview is wide enough to encompass a rotated square crop.
+    distance = (extent * cfg.CAMERA_ZOOM * 1.65 * data.lens/data.sensor_width
+                if data.type == "PERSP" else max(10, extent))
+    distance = max(distance, 1)
+    data.clip_start = .005
+    data.clip_end = max(1000, distance*4)
+    cam = bpy.data.objects.new("Urban Ink | Camera", data)
+    rig.objects.link(cam)
+    scene.camera = cam
+    center = (cx,cy,0)
+    cam.location = camera_position(center, distance, cfg.CAMERA_ELEVATION, cfg.CAMERA_AZIMUTH)
+    if cfg.CAMERA_ELEVATION == 90:
+        cam.rotation_euler = (0,0,0)
+    else:
+        aim(cam, center)
+    scene.render.fps = cfg.FPS
+    scene.render.fps_base = 1
+    scene.frame_start = 1
+    scene.frame_end = 1
+    if cfg.CAMERA_ANIMATION == "none":
+        return cam
+
+    # Movable target keeps the city in focus while the camera travels.
+    target = bpy.data.objects.new("Urban Ink | Flyover target", None)
+    target.empty_display_type = "PLAIN_AXES"
+    target.empty_display_size = max(.1, extent*.035)
+    rig.objects.link(target)
+    constraint = cam.constraints.new("TRACK_TO")
+    constraint.name = "Look at flyover target"
+    constraint.target = target
+    constraint.track_axis = "TRACK_NEGATIVE_Z"
+    constraint.up_axis = "UP_Y"
+    count = max(5, round(cfg.FLYOVER_SECONDS*cfg.FPS))
+    scene.frame_end = count
+    lower = max(20, min(cfg.CAMERA_ELEVATION, cfg.CAMERA_ELEVATION*.65))
+    sweep = cfg.FLYOVER_SWEEP*extent
+    # Overview -> dolly in -> glide across -> pull back. Distances are
+    # relative to crop size, so the rig is reusable across cities.
+    shots = [
+        (0.00, 0, 0, 1., cfg.CAMERA_ELEVATION, -12, 1.),
+        (.25, -.45, .30, max(cfg.FLYOVER_CLOSEUP,.70), lower+8, -5, 1.04),
+        (.50, 0, 0, cfg.FLYOVER_CLOSEUP, lower, 0, 1.12),
+        (.75, .45, -.30, max(cfg.FLYOVER_CLOSEUP,.65), lower+6, 8, 1.06),
+        (1.00, 0, 0, 1., cfg.CAMERA_ELEVATION, 15, 1.),
+    ]
+    for fraction, dx, dy, dist, elev, yaw, lens in shots:
+        frame = 1 + round((count-1)*fraction)
+        target.location = (cx+dx*sweep, cy+dy*sweep, 0)
+        cam.location = camera_position(target.location, distance*dist, elev,
+                                       cfg.CAMERA_AZIMUTH+yaw)
+        target.keyframe_insert(data_path="location", frame=frame)
+        cam.keyframe_insert(data_path="location", frame=frame)
+        if data.type == "PERSP":
+            data.lens = cfg.CAMERA_LENS_MM*lens
+            data.keyframe_insert(data_path="lens", frame=frame)
+        else:
+            data.ortho_scale = extent*cfg.CAMERA_ZOOM*dist
+            data.keyframe_insert(data_path="ortho_scale", frame=frame)
+    scene.frame_set(1)
+    return cam
+
+
 def setup(scene, cfg, palette):
     cx, cy = (v*cfg.SCALE for v in cfg.CENTER_M)
     extent = cfg.CROP_M * cfg.SCALE
@@ -52,22 +136,7 @@ def setup(scene, cfg, palette):
         raise ValueError("MATERIAL_MODE must be lit or flat.")
     rig = bpy.data.collections.new("Urban Ink | Studio (camera + lights)")
     scene.collection.children.link(rig)
-    distance = max(10, extent)
-    camera_data = bpy.data.cameras.new("Urban Ink | orthographic")
-    camera_data.type = "ORTHO"
-    camera_data.ortho_scale = extent * cfg.CAMERA_ZOOM
-    camera_data.clip_end = max(1000, distance*4)
-    cam = bpy.data.objects.new("Urban Ink | Camera", camera_data)
-    rig.objects.link(cam)
-    if cfg.CAMERA_ELEVATION == 90:
-        cam.location = (cx, cy, distance)
-        cam.rotation_euler = (0, 0, 0)  # keep north up for map view
-    else:
-        e, a = map(math.radians, (cfg.CAMERA_ELEVATION, cfg.CAMERA_AZIMUTH))
-        cam.location = (cx+distance*math.cos(e)*math.cos(a),
-                        cy+distance*math.cos(e)*math.sin(a), distance*math.sin(e))
-        aim(cam, (cx,cy,0))
-    scene.camera = cam
+    setup_camera(scene, rig, cfg, cx, cy, extent)
 
     target = (cx, cy, 0)
     scale = extent/15
@@ -80,7 +149,7 @@ def setup(scene, cfg, palette):
         area_light(rig, name, pos, target, power*scale**2, size*extent, color)
 
     bg = bpy.data.meshes.new("Urban Ink | paper")
-    half = extent*max(2, cfg.CAMERA_ZOOM*2)
+    half = extent*max(5, cfg.CAMERA_ZOOM*5)
     # Ink sits just above the paper in lit mode, so close contact shadows
     # are visible. Preserve the original flat illustration as an option.
     if cfg.OUTPUT == "buildings":
@@ -112,8 +181,9 @@ def setup(scene, cfg, palette):
     scene.view_settings.look = "None"
     scene.view_settings.exposure = 0
     scene.view_settings.gamma = 1
-    scene.render.resolution_x = scene.render.resolution_y = cfg.RESOLUTION
-    scene.render.resolution_percentage = 100
+    scene.render.resolution_x = cfg.RESOLUTION_X
+    scene.render.resolution_y = cfg.RESOLUTION_Y
+    scene.render.resolution_percentage = cfg.RESOLUTION_PERCENTAGE
     scene.render.image_settings.file_format = "PNG"
     scene.render.film_transparent = False
     scene.frame_set(1)

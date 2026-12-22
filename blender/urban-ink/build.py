@@ -29,7 +29,7 @@ if config.OUTPUT not in ("buildings", "geometry_nodes", "grease_pencil"):
 is_buildings = config.OUTPUT == "buildings"
 if is_buildings and not 0 <= config.MIN_HEIGHT_M <= config.MAX_HEIGHT_M:
     raise ValueError("Expected 0 <= MIN_HEIGHT_M <= MAX_HEIGHT_M")
-if config.MATERIAL_PRESET not in ("paper", "ceramic", "metal"):
+if config.MATERIAL_PRESET not in ("painted_plaster", "paper", "ceramic", "metal"):
     raise ValueError("Unknown MATERIAL_PRESET in config.py")
 items = urban_data.select_polygons(data, config) if is_buildings else urban_data.select_rings(data, config)
 
@@ -48,7 +48,11 @@ if config.MATERIAL_MODE not in ("lit", "flat"):
     raise ValueError("MATERIAL_MODE must be lit or flat.")
 inks = materials.palette_materials(palette, grease=is_grease,
                                   mode=config.MATERIAL_MODE, roughness=config.INK_ROUGHNESS,
-                                  preset=config.MATERIAL_PRESET if is_buildings else None)
+                                  preset=config.MATERIAL_PRESET if is_buildings else None,
+                                  paint_options=dict(variation=config.PAINT_VARIATION,
+                                                     grain_scale=config.PAINT_GRAIN_SCALE,
+                                                     bump_strength=config.PAINT_BUMP_STRENGTH,
+                                                     bump_distance=config.PAINT_BUMP_DISTANCE))
 if is_grease:
     obj = grease.build_grease(scene, items, config, inks)
 elif is_buildings:
@@ -79,11 +83,24 @@ print(f"Urban Ink: {len(items):,} {'polygons' if is_buildings else 'rings'} | {c
 slug = f"{config.LOCATION}-{config.PALETTE.lower().replace(' ', '-')}-{config.RULE}-{config.OUTPUT}-{config.MATERIAL_MODE}"
 if is_buildings:
     slug += f"-{config.MATERIAL_PRESET}"
+folder = ROOT / "renders"
+folder.mkdir(exist_ok=True)
+still_path = folder / f"{slug}.png"
+if config.CAMERA_ANIMATION == "flyover":
+    sequence = folder / f"{slug}-flyover-{config.RESOLUTION_X}x{config.RESOLUTION_Y}-{config.FPS}fps"
+    sequence.mkdir(exist_ok=True)
+    scene.render.filepath = str(sequence / "frame_")
+else:
+    scene.render.filepath = str(still_path)
+animation_path = scene.render.filepath
 if config.RENDER_STILL:
-    folder = ROOT / "renders"
-    folder.mkdir(exist_ok=True)
-    scene.render.filepath = str(folder / f"{slug}.png")
+    scene.render.filepath = str(still_path)
     bpy.ops.render.render(write_still=True, scene=scene.name)
+    scene.render.filepath = animation_path
+if config.RENDER_ANIMATION:
+    if config.CAMERA_ANIMATION != "flyover":
+        raise ValueError("RENDER_ANIMATION requires CAMERA_ANIMATION = flyover.")
+    bpy.ops.render.render(animation=True, scene=scene.name)
 if config.SAVE_SCENE:
     folder = ROOT / "scenes"
     folder.mkdir(exist_ok=True)

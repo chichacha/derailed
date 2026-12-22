@@ -86,6 +86,11 @@ def add_building_nodes(obj, cfg, materials):
     socket("Max Height (m)", "NodeSocketFloat", cfg.MAX_HEIGHT_M, 0)
     socket("Height Seed", "NodeSocketInt", cfg.HEIGHT_SEED)
     socket("Colour Attribute", "NodeSocketString", f"group_{cfg.RULE}")
+    for i, material in enumerate(materials):
+        # Also register the original palette on the source object so its
+        # shader materials are accessible in Material Properties / Shading.
+        obj.data.materials.append(material)
+        socket(f"Palette {i+1:02d}", "NodeSocketMaterial", material)
 
     def node(kind, label, x, y=0):
         n = tree.nodes.new(kind)
@@ -126,7 +131,7 @@ def add_building_nodes(obj, cfg, materials):
         link(attr.outputs["Attribute"], int_compare_input(compare,"A"))
         int_compare_input(compare,"B").default_value = i
         assign = node("GeometryNodeSetMaterial", material.name, x)
-        assign.inputs["Material"].default_value = material
+        link(inp.outputs[f"Palette {i+1:02d}"], assign.inputs["Material"])
         link(previous, assign.inputs["Geometry"])
         link(compare.outputs["Result"], assign.inputs["Selection"])
         previous = assign.outputs["Geometry"]

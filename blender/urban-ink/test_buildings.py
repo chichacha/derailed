@@ -12,6 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import geometry
 import nodes
 import materials
+import config
+import studio
 
 cfg = SimpleNamespace(SCALE=.01, RULE="confetti", MIN_HEIGHT_M=5.,
                       MAX_HEIGHT_M=65., HEIGHT_SEED=42)
@@ -53,7 +55,32 @@ obj.update_tag()
 bpy.context.view_layer.update()
 evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
 assert math.isclose(max(v.co.z for v in evaluated.vertices), .2, abs_tol=1e-5)
+# A real replacement material in the modifier changes the evaluated mesh.
+replacement = materials.mesh_ink("New paint","#E5876A","lit",preset="painted_plaster")
+slot = next(s for s in modifier.node_group.interface.items_tree if s.name == "Palette 02")
+modifier[slot.identifier] = replacement
+obj.update_tag()
+bpy.context.view_layer.update()
+evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+assert all(evaluated.materials[p.material_index].name == replacement.name
+           for p in evaluated.polygons if evaluated.attributes["group_confetti"].data[p.index].value == 1)
+assert any(evaluated.materials[p.material_index].name == replacement.name for p in evaluated.polygons)
+assert len([n for n in replacement.node_tree.nodes if n.type=="BUMP"]) == 2
+assert any(n.label=="Paint colour — edit me" for n in replacement.node_tree.nodes)
 for preset in ("ceramic","metal"):
     mat = materials.mesh_ink(preset,"#12385d","lit",preset=preset)
     assert any(n.type=="BSDF_PRINCIPLED" for n in mat.node_tree.nodes)
 print("PASS: courtyard preserved, flat roofs, distinct heights, live controls, palette and material presets")
+
+# Build the default studio without needing external footprint data.
+scene = studio.new_scene()
+studio.setup(scene, config, {"bg":"#EDE4DA"})
+assert scene.camera.data.type == "PERSP"
+assert (scene.render.resolution_x, scene.render.resolution_y) == (1080,1440)
+assert (scene.frame_start, scene.frame_end, scene.render.fps) == (1,192,24)
+wide = scene.camera.location.copy()
+scene.frame_set(96)
+assert (scene.camera.location-wide).length > 1
+assert scene.camera.data.lens > config.CAMERA_LENS_MM
+assert scene.camera.constraints[0].target is not None
+print("PASS: painted plaster, replaceable palette slot, animated camera and 3:4 portrait output")
