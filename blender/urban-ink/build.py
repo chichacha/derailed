@@ -5,7 +5,7 @@ import importlib
 import bpy
 
 # Both a terminal --python invocation and an external Blender text are supported.
-text = getattr(bpy.context.space_data, "text", None)
+text = getattr(getattr(bpy.context, "space_data", None), "text", None)
 if text and text.filepath:
     ROOT = Path(bpy.path.abspath(text.filepath)).resolve().parent
 else:
@@ -38,20 +38,33 @@ scene["rule"] = config.RULE
 scene["stroke_count"] = len(rings)
 
 is_grease = config.OUTPUT == "grease_pencil"
-inks = materials.palette_materials(palette, grease=is_grease)
+if config.MATERIAL_MODE not in ("lit", "flat"):
+    raise ValueError("MATERIAL_MODE must be lit or flat.")
+inks = materials.palette_materials(palette, grease=is_grease,
+                                  mode=config.MATERIAL_MODE, roughness=config.INK_ROUGHNESS)
 if is_grease:
     obj = grease.build_grease(scene, rings, config, inks)
 else:
     obj = geometry.build_source(scene, rings, config)
-    nodes.add_ink_nodes(obj, config, inks)
+    modifier = nodes.add_ink_nodes(obj, config, inks)
+    obj.modifiers.active = modifier
 studio.setup(scene, config, palette)
 
 if bpy.context.window:
-    bpy.context.view_layer.objects.active = obj
+    # Only select the artwork, never the camera, paper or lighting rig.
+    bpy.context.view_layer.update()
+    for other in bpy.context.view_layer.objects:
+        if other != obj and other.select_get():
+            other.select_set(False)
     obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+scene["material_mode"] = config.MATERIAL_MODE
+if not is_grease:
+    print(f"Select '{obj.name}' and open Geometry Nodes in scene '{scene.name}'. "
+          f"Modifier: '{modifier.name}'.")
 print(f"Urban Ink: {len(rings):,} rings | {config.PALETTE} | {config.RULE} | {config.OUTPUT}")
 
-slug = f"{config.LOCATION}-{config.PALETTE.lower().replace(' ', '-')}-{config.RULE}-{config.OUTPUT}"
+slug = f"{config.LOCATION}-{config.PALETTE.lower().replace(' ', '-')}-{config.RULE}-{config.OUTPUT}-{config.MATERIAL_MODE}"
 if config.RENDER_STILL:
     folder = ROOT / "renders"
     folder.mkdir(exist_ok=True)
