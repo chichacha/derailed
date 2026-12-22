@@ -21,6 +21,8 @@ SPRINKLE_DISTRIBUTION = "monthly"  # "monthly" or "scattered" (uniform around ri
 SPRINKLE_LENGTH = .050    # slightly smaller candies fit dense rainy months
 SPRINKLE_RADIUS = .010
 SPRINKLE_GAP = .060       # minimum centre separation
+AUTO_FIT_SPRINKLES = True  # retry crowded months with smaller candies, shared across cities
+MIN_SPRINKLE_SCALE = .5   # smallest allowed fraction of the configured candy dimensions
 MAX_SPRINKLES = 1800     # safety limit; increase mm per sprinkle for very wet cities
 SPRINKLE_PALETTE = ("#FFF3D8", "#F6AEC4", "#E4D26A", "#69C6C4", "#4B76A8")
 DST_GLITCH = True
@@ -205,14 +207,20 @@ def capsule(vertices, faces, center, axis, normal, length, radius):
         faces.append((a+j,tip,a+k))
 
 
-def rainfall(collection, surface, rows, changes, count, candy_mats, city_id, months):
+class SprinklePackingError(ValueError):
+    """The requested number of candies did not fit at this size."""
+
+
+def plan_rainfall(surface, rows, changes, count, city_id, months, scale):
+    """Prepare geometry in memory; do not modify the scene until all cities fit."""
     # Reproducible positions independent of Python's process-randomized hash.
     seed = int.from_bytes(hashlib.sha256(f"{SEED}:{city_id}:{YEAR}".encode()).digest()[:8], "big")
     rng = random.Random(seed)
-    parts = [([], []) for _ in candy_mats]
+    parts = [([], []) for _ in SPRINKLE_PALETTE]
     grid = {}
-    gap = SPRINKLE_GAP
-    total_placed = 0
+    gap = SPRINKLE_GAP * scale
+    radius = SPRINKLE_RADIUS * scale
+    length = SPRINKLE_LENGTH * scale
     regions = [(m["start"], m["end"], m["count"], f"month {m['month']:02d}")
                for m in months] if SPRINKLE_DISTRIBUTION == "monthly" else [
                    (0, len(rows), count, "year")]
@@ -228,7 +236,7 @@ def rainfall(collection, surface, rows, changes, count, candy_mats, city_id, mon
             # represents the month in monthly mode, not the individual day.
             v = rng.uniform(max(.36, lo+.15), min(math.pi-.36, hi-.15))
             normal = surface.normal(u,v)
-            center = surface.point(u,v,icing=True) + normal*(SPRINKLE_RADIUS*.82)
+            center = surface.point(u,v,icing=True) + normal*(radius*.82)
             cell = tuple(math.floor(x/gap) for x in center)
             nearby = (p for dx in (-1,0,1) for dy in (-1,0,1) for dz in (-1,0,1)
                       for p in grid.get((cell[0]+dx,cell[1]+dy,cell[2]+dz), []))
@@ -240,18 +248,39 @@ def rainfall(collection, surface, rows, changes, count, candy_mats, city_id, mon
             axis = tangent*math.cos(theta)+normal.cross(tangent)*math.sin(theta)
             verts, faces = rng.choice(parts)
             capsule(verts, faces, center, axis, normal,
-                    SPRINKLE_LENGTH*rng.uniform(.85,1.15), SPRINKLE_RADIUS)
+                    length*rng.uniform(.85,1.15), radius)
             grid.setdefault(cell, []).append(center)
             placed += 1
         if placed != target:
-            raise ValueError(f"{city_id}, {label}: could pack only {placed}/{target} sprinkles. "
-                             "Increase MM_PER_SPRINKLE or reduce SPRINKLE_GAP/size. "
-                             "No sprinkles are moved to a different month.")
-        total_placed += placed
+            raise SprinklePackingError(f"{city_id}, {label}: could pack only {placed}/{target} sprinkles.")
+    return parts
+
+
+def fit_rainfall(surface, groups, recipes):
+    """Find one candy size for the entire comparison, preserving counts."""
+    scale = 1.0
+    while True:
+        try:
+            plans = {}
+            for city_id, rows in groups.items():
+                _, _, _, count, _, _, changes, months = recipes[city_id]
+                plans[city_id] = plan_rainfall(surface, rows, changes, count,
+                                               city_id, months, scale)
+            return scale, plans
+        except SprinklePackingError as exc:
+            if not AUTO_FIT_SPRINKLES or scale <= MIN_SPRINKLE_SCALE:
+                raise SprinklePackingError(f"{exc} Packing failed at {scale:.0%} candy size. "
+                                           "Increase MM_PER_SPRINKLE, reduce SPRINKLE_GAP/size, or enable auto-fit "
+                                           "with a smaller MIN_SPRINKLE_SCALE. No sprinkles were moved.") from exc
+            next_scale = max(MIN_SPRINKLE_SCALE, scale*.9)
+            print(f"Sprinkle packing at {scale:.0%}: {exc} Retrying all cities at {next_scale:.0%}.")
+            scale = next_scale
+
+
+def rainfall(collection, parts, candy_mats):
     for i, (verts, faces) in enumerate(parts):
         if verts:
             make_mesh(collection, f"03 | Rain candy {i+1:02d}", verts, faces, [candy_mats[i]])
-    return total_placed
 
 
 def load_font(path):
@@ -339,6 +368,8 @@ def build():
     if (SPRINKLE_RADIUS <= 0 or SPRINKLE_LENGTH < 2*SPRINKLE_RADIUS
             or SPRINKLE_GAP <= 0 or GLITCH_WIDTH_DAYS <= 0 or not SPRINKLE_PALETTE):
         raise ValueError("Invalid sprinkle dimensions, palette or glitch width.")
+    if not math.isfinite(MIN_SPRINKLE_SCALE) or not 0 < MIN_SPRINKLE_SCALE <= 1:
+        raise ValueError("MIN_SPRINKLE_SCALE must be in (0, 1].")
     payload, groups = wd.load_year(DATA_PATH, YEAR, CITY_IDS)
     recipes = {}
     for city_id, rows in groups.items():
@@ -350,12 +381,14 @@ def build():
         changes = wd.dst_transitions(rows, meta["weather_timezone"]) if DST_GLITCH else []
         months = wd.monthly_sprinkle_budget(rows, count)
         recipes[city_id] = (meta, warmth, eastness, count, total, missing, changes, months)
+    surface = donut_surface.DonutSurface(CFG)
+    candy_scale, candy_plans = fit_rainfall(surface, groups, recipes)
+    print(f"Shared candy size: {candy_scale:.1%} of configured dimensions.")
     city_font = load_font(CITY_FONT) if SHOW_LABELS else None
     year_font = load_font(YEAR_FONT) if SHOW_LABELS or SHOW_HEADER else None
     scene = bpy.data.scenes.new(f"Weather Donuts | {YEAR} | {LAYOUT}")
     if bpy.context.window:
         bpy.context.window.scene = scene
-    surface = donut_surface.DonutSurface(CFG)
     candy_mats = [materials.base(f"Weather | candy {i+1}", color, .34)[0]
                   for i,color in enumerate(SPRINKLE_PALETTE)]
     label_mat = materials.base("Weather | typography", LABEL, .8)[0]
@@ -382,6 +415,10 @@ def build():
         parent["sprinkle_count"] = count
         parent["mm_per_sprinkle"] = MM_PER_SPRINKLE
         parent["sprinkle_distribution"] = SPRINKLE_DISTRIBUTION
+        parent["sprinkle_size_scale"] = candy_scale
+        parent["sprinkle_length"] = SPRINKLE_LENGTH * candy_scale
+        parent["sprinkle_radius"] = SPRINKLE_RADIUS * candy_scale
+        parent["sprinkle_gap"] = SPRINKLE_GAP * candy_scale
         parent["monthly_known_rain_mm"] = [m["rain_mm"] for m in months]
         parent["monthly_missing_rain_days"] = [m["missing"] for m in months]
         if SPRINKLE_DISTRIBUTION == "monthly":
@@ -394,7 +431,7 @@ def build():
         collection.objects.link(baked)
         scene.collection.objects.unlink(baked)
         icing(collection, surface, rows, changes, glaze_mat)
-        rainfall(collection, surface, rows, changes, count, candy_mats, city_id, months)
+        rainfall(collection, candy_plans[city_id], candy_mats)
         if SHOW_MONTH_TICKS:
             paths = []
             for j, row in enumerate(rows):
@@ -426,6 +463,7 @@ def build():
     scene["data_path"] = str(DATA_PATH)
     scene["mm_per_sprinkle"] = MM_PER_SPRINKLE
     scene["sprinkle_distribution"] = SPRINKLE_DISTRIBUTION
+    scene["sprinkle_size_scale"] = candy_scale
     print(f"Weather Donuts ready. Shared scale: {MM_PER_SPRINKLE:g} mm per sprinkle. F12 to render.")
     if AUTO_RENDER:
         bpy.ops.render.render(write_still=True, scene=scene.name)

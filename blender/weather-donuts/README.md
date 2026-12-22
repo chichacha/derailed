@@ -127,7 +127,15 @@ monthly counts in monthly mode.
 Monthly clustering requires smaller candies: SPRINKLE_LENGTH=.050,
 SPRINKLE_RADIUS=.010 and SPRINKLE_GAP=.060 by default. The script refuses to
 silently cap or under-pack sprinkle counts or move them to another month.
-If a month is too wet to fit, increase MM_PER_SPRINKLE for all cities
+AUTO_FIT_SPRINKLES=True automatically retries packing with 10% smaller
+candies (length, radius and minimum gap together), using one common scale
+for all selected cities, before creating a scene. The count and month
+allocation never change. MIN_SPRINKLE_SCALE=.5 is the lower size limit;
+the chosen scale and final size settings are recorded on the scene/city
+custom properties and the console reports retries. Set AUTO_FIT_SPRINKLES=False
+to insist on fixed candy dimensions. For cross-render size comparisons,
+use a shared fixed size or compare cities in one build.
+If even the smallest size cannot fit, increase MM_PER_SPRINKLE for all cities
 (or reduce sprinkle dimensions and gap together). MAX_SPRINKLES is a
 configurable safety limit. Monthly and scattered renders have distinct
 output filenames.
