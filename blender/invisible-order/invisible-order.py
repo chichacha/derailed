@@ -12,13 +12,13 @@ import bpy
 MODE = "DISSECTION"      # "DISSECTION", "VORONOI" or "TRIANGLES"
 SEED = 7
 COMPLEXITY = 18          # pieces (TRIANGLES gives a nearby even number)
-PALETTE = "modernist"    # see PALETTES
+PALETTE = "ocean sunset"    # see PALETTES
 FINISH = "plaster"       # "plaster", "wood", "ceramic", "metal" or "mix"
 BACKGROUND = "light"     # "light", "dark" or "none"
 LIGHT_STRENGTH = 1.0     # overall brightness of the three lamps
 SHADOW_SOFTNESS = 0.45   # 0.1 = crisp shadows, 1.0 = very soft
 FILL_RATIO = 0.3         # fill compared with key: higher = paler shadows
-RENDER_FOR = "video"     # "video" = EEVEE mp4, "still" = Cycles PNG
+RENDER_FOR = "still"     # "video" = EEVEE mp4, "still" = Cycles PNG
 ANIMATION = "wave"       # "none", "wave", "breathe", "equalizer" or "popup"
 ANIM_STRENGTH = 1.0      # how far the pieces move
 LOOP_SECONDS = 4         # length of one seamless loop
@@ -41,10 +41,12 @@ BEVEL = 0.015
 
 PALETTES = {
     "modernist": ["#D94F30", "#F2B134", "#1F5C99", "#2F8F6B", "#F3EBDD", "#2B2B2B"],
+    "ocean sunset": ["#001219","#005f73","#0a9396","#94d2bd","#e9d8a6","#ee9b00","#ca6702","#bb3e03","#ae2012","#9b2226"],
     "wood":      ["#E3C08D", "#C8955C", "#A06A3B", "#6F4427", "#4A2C1A"],
     "pacific":   ["#0F4C5C", "#2C7DA0", "#89C2D9", "#E9D8A6", "#5F7161"],
     "indigo":    ["#1B2A6B", "#3D5A98", "#8DA9C4", "#EEF4ED", "#D6C6A8"],
     "citrus":    ["#F77F00", "#FCBF49", "#A7C957", "#BC4B32", "#EAE2B7"],
+    "fiesta fun": ["#fa7921","#fe9920","#b9a44c","#566e3d","#0c4767"],
 }
 
 BACKGROUNDS = {          # base colour, fleck colour
