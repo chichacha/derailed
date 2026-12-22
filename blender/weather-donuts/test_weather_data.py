@@ -65,6 +65,32 @@ class WeatherDataTests(unittest.TestCase):
         self.assertEqual(wd.daylight_width(12), .5)
         self.assertIsNone(wd.daylight_width(None))
 
+    def test_geo_recipe(self):
+        self.assertEqual(wd.geographic_factors(0, -180), (1, 0))
+        self.assertEqual(wd.geographic_factors(-90, 180), (0, 1))
+        self.assertEqual(wd.geographic_factors(45, 0), wd.geographic_factors(-45, 0))
+        payload = {"cities": [{"city_id": "x", "requested_latitude": 0,
+                              "requested_longitude": 0, "weather_timezone": "UTC"}]}
+        self.assertEqual(wd.city_metadata(payload, "x")["weather_timezone"], "UTC")
+        with self.assertRaises(ValueError):
+            wd.city_metadata(payload, "y")
+
+    def test_sprinkles(self):
+        rows = [{"rain_mm": 5}, {"rain_mm": 5}, {"rain_mm": None}]
+        self.assertEqual(wd.sprinkle_budget(rows, 4), (3, 10, 1))
+        self.assertEqual(wd.sprinkle_budget([{"rain_mm": 0}], 4), (0, 0, 0))
+        with self.assertRaises(ValueError):
+            wd.sprinkle_budget(rows, 0)
+
+    def test_dst(self):
+        rows = self.rows()[:365]
+        rows[67]["day_elapsed_hours"] = 23  # Mar 9
+        rows[68]["day_elapsed_hours"] = 23
+        rows[305]["day_elapsed_hours"] = 25  # Nov 2
+        # The extra short day is not a DST change, so no additional glitch.
+        self.assertEqual(wd.dst_transitions(rows, "America/Vancouver"), [(67,-1),(305,1)])
+        self.assertEqual(wd.dst_transitions(rows, "Asia/Tokyo"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,29 +7,43 @@ from pathlib import Path
 import sys
 import math
 import importlib
+import random
+import hashlib
 from types import SimpleNamespace
 
 import bpy
-from mathutils import Vector
 
 # ── Artist controls ──────────────────────────────────────────────────────
 YEAR = 2025
 CITY_IDS = ("victoria", "vancouver")  # order in the portrait
-RAIN_CAP_MM = None        # None = maximum across selected city-years; set a
-                          # fixed mm cap for comparisons with future artworks
-RAIN_MAPPING = "sqrt"     # sqrt emphasizes light rain; "linear" is proportional
-LAYOUT = "portrait"       # portrait (stacked) or landscape (side by side)
+MM_PER_SPRINKLE = 4.0    # shared scale: ~250 candies for 1000 mm of annual rain
+SPRINKLE_LENGTH = .062    # Blender units
+SPRINKLE_RADIUS = .012
+SPRINKLE_GAP = .075       # minimum centre separation
+MAX_SPRINKLES = 1800     # safety limit; increase mm per sprinkle for very wet cities
+SPRINKLE_PALETTE = ("#FFF3D8", "#F6AEC4", "#E4D26A", "#69C6C4", "#4B76A8")
+DST_GLITCH = True
+GLITCH_STRENGTH = .42     # subtle angular step in glaze edge
+GLITCH_WIDTH_DAYS = 3.0  # artistic exaggeration around each transition
+DAYLIGHT_DRAPE = .18     # subtle seasonal edge variation; 0 disables it
+GLAZE_POLAR = "#779CCB"
+GLAZE_EQUATOR = "#FF9D56"
+LONGITUDE_TEXTURE = True
+DOUGH_PORE_SCALE = (42, 92)  # west to east (artistic, not climatic)
+LAYOUT = "portrait"
 PREVIEW = True
-ENGINE = "CYCLES"         # or "BLENDER_EEVEE_NEXT" (Blender 4.3+)
-AUTO_RENDER = False       # True writes a PNG immediately
-DENOISE = True            # False if your Blender build lacks denoising support
+ENGINE = "CYCLES"
+AUTO_RENDER = False
+DENOISE = True
 SHOW_LABELS = True
-SHOW_MONTH_TICKS = True
-SUNSHINE_ACCENT = False  # optional warm tint from sunshine/daylight ratio
+SHOW_HEADER = False
+SHOW_MONTH_TICKS = False
+SHOW_RAIN_TOTAL = False
+CITY_FONT = None         # e.g. "/Users/chisato/Library/Fonts/SourceSerif4-Regular.otf"
+YEAR_FONT = None         # independent font path; None = Blender built-in
+CITY_FONT_SIZE = .19
+YEAR_FONT_SIZE = .105
 BACKGROUND = "#153A40"
-GLAZE = "#F6DDB0"
-RAIN = "#176BA4"
-MISSING = "#C65D80"
 LABEL = "#E6E9DE"
 COLOR_MANAGEMENT = "Khronos PBR Neutral"
 SEED = 42                # same subtle baked shape for every city
@@ -60,9 +74,7 @@ for module in (wd, donut_surface, dough, materials, studio):
 
 DATA_PATH = HERE / "data" / "refined" / "daily_weather.json"
 CFG = SimpleNamespace(SEED=SEED, MAJOR_RADIUS=1.0, MINOR_RADIUS=.38,
-                      DOUGH_IRREGULARITY=.024, ICING_DRIP_STRENGTH=0)
-CROWN = math.pi / 2
-INNER_END = CROWN + 1.32
+                      DOUGH_IRREGULARITY=.065, ICING_DRIP_STRENGTH=.72)
 STEPS_PER_DAY = 4
 CROSS_STEPS = 32
 
@@ -80,64 +92,65 @@ def make_mesh(collection, name, vertices, faces, mats):
     return obj
 
 
-def outer_edge(hours):
-    fraction = wd.daylight_width(hours)
-    # An icing crown remains for unknown or zero daylight. Additional
-    # outer radial reach is proportional to daylight on a shared 0–24h scale.
-    reach = .10 + .87 * (fraction if fraction is not None else 0)
-    return CROWN - math.asin(reach)
-
-
-def glaze_materials():
-    regular = materials.base("Weather | honey glaze", GLAZE, .3)[0]
-    missing = materials.base("Weather | missing daylight", MISSING, .46)[0]
-    sunny = []
-    if SUNSHINE_ACCENT:
-        # Use linear RGB interpolation from cool glaze to golden sunlight.
-        a, b = materials.linear_rgba(GLAZE), materials.linear_rgba("#F8B34E")
-        for i in range(9):
-            mat, bsdf = materials.base(f"Weather | sunshine {i}/8", GLAZE, .3)
-            rgba = tuple(x + i / 8 * (y - x) for x, y in zip(a, b))
-            mat.diffuse_color = rgba
-            bsdf.inputs["Base Color"].default_value = rgba
-            sunny.append(mat)
-    return [regular, missing, *sunny]
-
-
-def icing(collection, surface, rows, mats):
+def edge_bounds(surface, index, rows, changes):
     n = len(rows)
-    nu = n * STEPS_PER_DAY
-    nv = CROSS_STEPS + 1
+    u = wd.day_angle(index, n)
+    outer, inner = surface.bounds(u)
+    outer += .32  # leave a visible baked rim in the overhead composition
+    # Daylight stays a subtle secondary influence, rather than a chart edge.
+    i = math.floor(index)
+    a, b = rows[i % n]["daylight_hours"], rows[(i+1) % n]["daylight_hours"]
+    if a is not None and b is not None:
+        hours = a + (b-a) * (index-i)
+        outer -= DAYLIGHT_DRAPE * (hours - 12) / 12
+    for day, delta in changes:
+        distance = (index-day+n/2) % n - n/2
+        if abs(distance) < GLITCH_WIDTH_DAYS:
+            # Short day pulls the edge inward; long day pushes it outward.
+            # Deliberate sharp change at date centre, eased on either side.
+            edge = (1 - abs(distance)/GLITCH_WIDTH_DAYS)
+            outer += (-1 if delta > 0 else 1) * GLITCH_STRENGTH * edge * (1 if distance >= 0 else -.35)
+    return max(-1.25, min(.8, outer)), inner
+
+
+def glaze_material(city, warmth):
+    mat, bsdf = materials.base(f"{city} | latitude glaze", GLAZE_POLAR, .27)
+    a, b = materials.linear_rgba(GLAZE_POLAR), materials.linear_rgba(GLAZE_EQUATOR)
+    rgba = tuple(x + warmth*(y-x) for x,y in zip(a,b))
+    mat.diffuse_color = rgba
+    bsdf.inputs["Base Color"].default_value = rgba
+    bsdf.inputs["Coat Weight"].default_value = .20
+    bsdf.inputs["Coat Roughness"].default_value = .28
+    return mat
+
+
+def longitude_dough(city, eastness):
+    mat = materials.dough()
+    mat.name = f"{city} | longitude dough"
+    if LONGITUDE_TEXTURE:
+        # Original helper has two independent Noise Texture nodes.
+        pores = max((n for n in mat.node_tree.nodes if n.type == "TEX_NOISE"),
+                    key=lambda n: n.inputs["Scale"].default_value)
+        lo, hi = DOUGH_PORE_SCALE
+        pores.inputs["Scale"].default_value = lo+(hi-lo)*eastness
+    return mat
+
+
+def icing(collection, surface, rows, changes, mat):
+    n = len(rows)
+    nu, nv = n * STEPS_PER_DAY, CROSS_STEPS + 1
     vertices, faces = [], []
-    # Sample from half a day before Jan 1, with exact values at day centres.
-    # Interpolate between neighbouring known values; do not invent unknowns.
     for i in range(nu):
         d = i / STEPS_PER_DAY - .5
-        left = math.floor(d)
-        a, b = rows[left % n]["daylight_hours"], rows[(left + 1) % n]["daylight_hours"]
-        t = d - left
-        if a is None or b is None:
-            hours = rows[math.floor(d + .5) % n]["daylight_hours"]
-        else:
-            hours = a + (b - a) * t
         u = wd.day_angle(d, n)
-        outer = outer_edge(hours)
+        outer, inner = edge_bounds(surface, d, rows, changes)
         for j in range(nv):
-            v = outer + (INNER_END - outer) * j / CROSS_STEPS
-            vertices.append(surface.point(u, v, icing=True))
+            vertices.append(surface.point(u, outer+(inner-outer)*j/CROSS_STEPS, icing=True))
     for i in range(nu):
-        k = (i + 1) % nu
-        for j in range(nv - 1):
-            # u decreases, so reverse winding to point normals outward.
+        k = (i+1) % nu
+        for j in range(nv-1):
             faces.append((i*nv+j, i*nv+j+1, k*nv+j+1, k*nv+j))
-    obj = make_mesh(collection, "02 | Daylight glaze", vertices, faces, mats)
-    for face in obj.data.polygons:
-        row = rows[(face.index // CROSS_STEPS) // STEPS_PER_DAY]
-        h, sun = row["daylight_hours"], row["sunshine_hours"]
-        face.material_index = (1 if h is None else
-                               2 + round(8 * min(sun / h, 1))
-                               if SUNSHINE_ACCENT and sun is not None and h > 0
-                               else 0)
+    obj = make_mesh(collection, "02 | Geographic glaze", vertices, faces, [mat])
     solid = obj.modifiers.new("Glaze thickness", "SOLIDIFY")
     solid.thickness = .032
     solid.offset = -1
@@ -161,43 +174,109 @@ def strokes(collection, name, paths, mat, radius):
     return obj
 
 
-def rainfall(collection, surface, rows, cap, rain_mat, missing_mat):
-    wet, unknown = [], []
-    for i, row in enumerate(rows):
-        fraction = wd.rain_fraction(row["rain_mm"], cap, RAIN_MAPPING)
-        if fraction == 0:
+def capsule(vertices, faces, center, axis, normal, length, radius):
+    """Rounded rod mesh, oriented tangentially to the icing."""
+    side = axis.cross(normal).normalized()
+    up = side.cross(axis).normalized()
+    base = len(vertices)
+    sides = 10
+    half = max(0, length/2-radius)
+    # Single pole at each end avoids degenerate cap faces.
+    vertices.append(center-axis*(half+radius))
+    for end, angles in ((-1, (-math.pi/3, -math.pi/6, 0)),
+                        (1, (0, math.pi/6, math.pi/3))):
+        for angle in angles:
+            axial = end*half+radius*math.sin(angle)
+            radial = radius*math.cos(angle)
+            for j in range(sides):
+                theta = math.tau*j/sides
+                vertices.append(center+axis*axial+radial*(side*math.cos(theta)+up*math.sin(theta)))
+    rings = 6
+    tip = len(vertices)
+    vertices.append(center+axis*(half+radius))
+    for j in range(sides):
+        k = (j+1)%sides
+        faces.append((base, base+1+j, base+1+k))
+        for r in range(rings-1):
+            a = base+1+r*sides
+            faces.append((a+j,a+sides+j,a+sides+k,a+k))
+        a = base+1+(rings-1)*sides
+        faces.append((a+j,tip,a+k))
+
+
+def rainfall(collection, surface, rows, changes, count, candy_mats, city_id):
+    # Reproducible positions independent of Python's process-randomized hash.
+    seed = int.from_bytes(hashlib.sha256(f"{SEED}:{city_id}:{YEAR}".encode()).digest()[:8], "big")
+    rng = random.Random(seed)
+    parts = [([], []) for _ in candy_mats]
+    grid = {}
+    gap = SPRINKLE_GAP
+    placed = 0
+    attempts = 0
+    while placed < count and attempts < max(2000, count*250):
+        attempts += 1
+        d = rng.uniform(0, len(rows))
+        u = wd.day_angle(d, len(rows))
+        lo, hi = edge_bounds(surface, d, rows, changes)
+        # Avoid the very edge and hidden underside. Random positions have
+        # no calendar meaning in this annual-total recipe.
+        v = rng.uniform(max(.36, lo+.15), min(math.pi-.36, hi-.15))
+        normal = surface.normal(u,v)
+        center = surface.point(u,v,icing=True) + normal*(SPRINKLE_RADIUS*.82)
+        cell = tuple(math.floor(x/gap) for x in center)
+        nearby = (p for dx in (-1,0,1) for dy in (-1,0,1) for dz in (-1,0,1)
+                  for p in grid.get((cell[0]+dx,cell[1]+dy,cell[2]+dz), []))
+        if any((center-p).length < gap for p in nearby):
             continue
-        u = wd.day_angle(i, len(rows))
-        # Every mark starts on the crown, extending inward with radial reach
-        # proportional to the selected rain mapping. No marks for dry days.
-        reach = .86 * fraction if fraction is not None else .13
-        start = .10
-        path = []
-        for j in range(13):
-            v = CROWN + math.asin(start + reach * j / 12)
-            p = surface.point(u, v, icing=True) + .008 * surface.normal(u, v)
-            path.append(p)
-        (unknown if fraction is None else wet).append(path)
-    if wet:
-        strokes(collection, "03 | Rainfall strokes", wet, rain_mat, .006)
-    if unknown:
-        strokes(collection, "04 | Unknown rainfall", unknown, missing_mat, .006)
+        tangent = (surface.point(u+.001,v,True)-surface.point(u-.001,v,True)).normalized()
+        tangent = (tangent-normal*tangent.dot(normal)).normalized()
+        theta = rng.uniform(0,math.tau)
+        axis = tangent*math.cos(theta)+normal.cross(tangent)*math.sin(theta)
+        verts, faces = rng.choice(parts)
+        capsule(verts, faces, center, axis, normal,
+                SPRINKLE_LENGTH*rng.uniform(.85,1.15), SPRINKLE_RADIUS)
+        grid.setdefault(cell, []).append(center)
+        placed += 1
+    if placed != count:
+        raise ValueError(f"{city_id}: could pack only {placed}/{count} sprinkles. "
+                         "Increase MM_PER_SPRINKLE or reduce SPRINKLE_GAP/size.")
+    for i, (verts, faces) in enumerate(parts):
+        if verts:
+            make_mesh(collection, f"03 | Rain candy {i+1:02d}", verts, faces, [candy_mats[i]])
+    return placed
 
 
-def text_obj(scene, body, loc, size, mat):
+def load_font(path):
+    if path is None:
+        return None
+    file = Path(path).expanduser()
+    if not file.is_absolute():
+        file = HERE / file
+    if not file.is_file():
+        raise FileNotFoundError(f"Font not found: {file}. Set CITY_FONT/YEAR_FONT to a valid font or None.")
+    return bpy.data.fonts.load(str(file), check_existing=True)
+
+
+def text_obj(scene, body, loc, size, mat, font=None, max_width=None):
     curve = bpy.data.curves.new(body, "FONT")
     curve.body = body
     curve.size = size
+    if font is not None:
+        curve.font = font
     curve.align_x = "CENTER"
     curve.align_y = "CENTER"
     curve.materials.append(mat)
     obj = bpy.data.objects.new(body, curve)
     scene.collection.objects.link(obj)
     obj.location = loc
+    if max_width is not None:
+        bpy.context.view_layer.update()
+        if obj.dimensions.x > max_width:
+            obj.scale *= max_width/obj.dimensions.x
     return obj
 
 
-def setup_studio(scene, centers, label_mat, cap):
+def setup_studio(scene, centers, label_mat, year_font):
     wide = LAYOUT == "landscape"
     extent = max(abs(x if wide else y) for x, y in centers) + 1.72
     # Largest camera dimension is the long axis. Keep equal scale per donut.
@@ -237,28 +316,37 @@ def setup_studio(scene, centers, label_mat, cap):
     except (TypeError, ValueError):
         print(f"{COLOR_MANAGEMENT} unavailable; using AgX.")
         scene.view_settings.view_transform = "AgX"
-    if SHOW_LABELS:
+    if SHOW_HEADER:
         half_y = camera.ortho_scale / 2 if not wide else short_span / 2
-        text_obj(scene, "RAIN / LIGHT", (0, half_y-.23, .005), .15, label_mat)
-        text_obj(scene, f"{YEAR}  ·  RAIN SCALE  0–{cap:.1f} mm ({RAIN_MAPPING})",
-                 (0, -half_y+.21, .005), .087, label_mat)
+        text_obj(scene, "WEATHER DONUTS", (0, half_y-.23, .005), .15, label_mat, year_font)
+        text_obj(scene, f"{YEAR}  ·  1 sprinkle ≈ {MM_PER_SPRINKLE:g} mm of rain",
+                 (0, -half_y+.21, .005), .087, label_mat, year_font)
 
 
 def build():
     if LAYOUT not in ("portrait", "landscape"):
         raise ValueError("LAYOUT must be portrait or landscape.")
-    if RAIN_MAPPING not in ("sqrt", "linear"):
-        raise ValueError("RAIN_MAPPING must be sqrt or linear.")
+    if (SPRINKLE_RADIUS <= 0 or SPRINKLE_LENGTH < 2*SPRINKLE_RADIUS
+            or SPRINKLE_GAP <= 0 or GLITCH_WIDTH_DAYS <= 0 or not SPRINKLE_PALETTE):
+        raise ValueError("Invalid sprinkle dimensions, palette or glitch width.")
     payload, groups = wd.load_year(DATA_PATH, YEAR, CITY_IDS)
-    cap = wd.rain_scale(groups, RAIN_CAP_MM)
+    recipes = {}
+    for city_id, rows in groups.items():
+        meta = wd.city_metadata(payload, city_id)
+        warmth, eastness = wd.geographic_factors(meta["requested_latitude"], meta["requested_longitude"])
+        count, total, missing = wd.sprinkle_budget(rows, MM_PER_SPRINKLE)
+        if count > MAX_SPRINKLES:
+            raise ValueError(f"{city_id}: {count} sprinkles exceeds MAX_SPRINKLES. Increase MM_PER_SPRINKLE.")
+        changes = wd.dst_transitions(rows, meta["weather_timezone"]) if DST_GLITCH else []
+        recipes[city_id] = (meta, warmth, eastness, count, total, missing, changes)
+    city_font = load_font(CITY_FONT) if SHOW_LABELS else None
+    year_font = load_font(YEAR_FONT) if SHOW_LABELS or SHOW_HEADER else None
     scene = bpy.data.scenes.new(f"Weather Donuts | {YEAR} | {LAYOUT}")
     if bpy.context.window:
         bpy.context.window.scene = scene
     surface = donut_surface.DonutSurface(CFG)
-    dough_mat = materials.dough()
-    mats = glaze_materials()
-    rain_mat = materials.base("Weather | blue rain", RAIN, .31)[0]
-    missing_mat = materials.base("Weather | unknown rain", MISSING, .5)[0]
+    candy_mats = [materials.base(f"Weather | candy {i+1}", color, .34)[0]
+                  for i,color in enumerate(SPRINKLE_PALETTE)]
     label_mat = materials.base("Weather | typography", LABEL, .8)[0]
     spacing = 3.28
     centers = []
@@ -274,14 +362,23 @@ def build():
         parent["city_id"] = city_id
         parent["year"] = YEAR
         parent["days"] = len(rows)
-        parent["rain_cap_mm"] = cap
-        parent["rain_mapping"] = RAIN_MAPPING
+        meta, warmth, eastness, count, total, missing, changes = recipes[city_id]
+        parent["latitude"] = meta["requested_latitude"]
+        parent["longitude"] = meta["requested_longitude"]
+        parent["timezone"] = meta["weather_timezone"]
+        parent["known_rain_mm"] = total
+        parent["unknown_rain_days"] = missing
+        parent["sprinkle_count"] = count
+        parent["mm_per_sprinkle"] = MM_PER_SPRINKLE
+        parent["dst_dates"] = ", ".join(rows[i]["date"] for i, _ in changes) or "none"
+        dough_mat = longitude_dough(city_id, eastness)
+        glaze_mat = glaze_material(city_id, warmth)
         parent["source"] = str(payload["source"])
         baked = dough.build(scene, surface, dough_mat, nu=384, nv=96)
         collection.objects.link(baked)
         scene.collection.objects.unlink(baked)
-        icing(collection, surface, rows, mats)
-        rainfall(collection, surface, rows, cap, rain_mat, missing_mat)
+        icing(collection, surface, rows, changes, glaze_mat)
+        rainfall(collection, surface, rows, changes, count, candy_mats, city_id)
         if SHOW_MONTH_TICKS:
             paths = []
             for j, row in enumerate(rows):
@@ -294,20 +391,22 @@ def build():
             if obj != parent:
                 obj.parent = parent
         if SHOW_LABELS:
-            text_obj(scene, rows[0]["city"], (x,y+.05,.006), .18, label_mat)
-            text_obj(scene, str(YEAR), (x,y-.13,.006), .10, label_mat)
-        rain_values = [r["rain_mm"] for r in rows if r["rain_mm"] is not None]
-        clipped = sum(v > cap for v in rain_values)
-        print(f"{city_id}: {len(rows)} days | {sum(v > 0 for v in rain_values)} rainy | "
-              f"{len(rows)-len(rain_values)} unknown rain | {clipped} capped")
-    setup_studio(scene, centers, label_mat, cap)
+            text_obj(scene, rows[0]["city"], (x,y+.075,.006), CITY_FONT_SIZE, label_mat, city_font, 1.06)
+            text_obj(scene, str(YEAR), (x,y-.11,.006), YEAR_FONT_SIZE, label_mat, year_font, 1.06)
+            if SHOW_RAIN_TOTAL or missing:
+                qualifier = "known " if missing else ""
+                text_obj(scene, f"{qualifier}{total:.0f} mm" + (" *" if missing else ""),
+                         (x,y-.26,.006), .07, label_mat, year_font, 1.0)
+        print(f"{city_id}: {count} sprinkles | {total:.1f} mm known rain | "
+              f"{missing} unknown rain days | DST: {parent['dst_dates']}")
+    setup_studio(scene, centers, label_mat, year_font)
     output = HERE / "renders" / str(YEAR)
     output.mkdir(parents=True, exist_ok=True)
     scene.render.filepath = str(output / (
-        f"{'-'.join(CITY_IDS)}-{LAYOUT}-{RAIN_MAPPING}" + ("-preview" if PREVIEW else "") + ".png"))
+        f"{'-'.join(CITY_IDS)}-{LAYOUT}-geographic" + ("-preview" if PREVIEW else "") + ".png"))
     scene["data_path"] = str(DATA_PATH)
-    scene["rain_cap_mm"] = cap
-    print(f"Weather Donuts ready. Shared rain scale: {cap:.3f} mm. F12 to render.")
+    scene["mm_per_sprinkle"] = MM_PER_SPRINKLE
+    print(f"Weather Donuts ready. Shared scale: {MM_PER_SPRINKLE:g} mm per sprinkle. F12 to render.")
     if AUTO_RENDER:
         bpy.ops.render.render(write_still=True, scene=scene.name)
     return scene

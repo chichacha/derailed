@@ -78,3 +78,61 @@ def day_angle(index, count):
 def daylight_width(hours):
     """Fraction of the outer radial width covered in glaze, on 0–24h scale."""
     return None if hours is None else hours / 24
+
+
+def city_metadata(payload, city_id):
+    """Use requested city coordinates, not the ERA5 grid coordinates."""
+    matches = [c for c in payload.get("cities", []) if c["city_id"] == city_id]
+    if len(matches) != 1:
+        raise ValueError(f"{city_id}: expected exactly one provenance record. "
+                         "Regenerate the refined JSON with the R harvester.")
+    meta = matches[0]
+    for field, bound in (("requested_latitude", 90), ("requested_longitude", 180)):
+        value = meta.get(field)
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or abs(value) > bound):
+            raise ValueError(f"{city_id}: invalid {field}: {value}")
+    if not isinstance(meta.get("weather_timezone"), str) or not meta["weather_timezone"]:
+        raise ValueError(f"{city_id}: missing weather_timezone")
+    return meta
+
+
+def geographic_factors(latitude, longitude):
+    """Equatorial warmth and eastward texture scale, both in [0, 1]."""
+    return 1 - abs(latitude) / 90, (longitude + 180) / 360
+
+
+def sprinkle_budget(rows, mm_per_sprinkle):
+    """Round known annual rainfall once; missing records are reported separately."""
+    if not math.isfinite(mm_per_sprinkle) or mm_per_sprinkle <= 0:
+        raise ValueError("MM_PER_SPRINKLE must be positive.")
+    values = [r["rain_mm"] for r in rows if r["rain_mm"] is not None]
+    total = math.fsum(values)
+    return math.floor(total / mm_per_sprinkle + .5), total, len(rows) - len(values)
+
+
+def dst_transitions(rows, timezone):
+    """Find actual DST changes on shortened/lengthened local days.
+
+    Use the R civil-day duration plus IANA DST offsets to distinguish DST
+    from non-DST political clock changes. No assumed northern calendar.
+    """
+    from datetime import datetime, time
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        zone = ZoneInfo(timezone)
+    except ZoneInfoNotFoundError as exc:
+        raise ValueError(f"Cannot read IANA timezone {timezone!r}. "
+                         "Install/update system timezone data or disable DST_GLITCH.") from exc
+    changes = []
+    for i, row in enumerate(rows):
+        day = date.fromisoformat(row["date"])
+        start = datetime.combine(day, time.min, tzinfo=zone)
+        end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=zone)
+        elapsed = row.get("day_elapsed_hours")
+        if elapsed is None:
+            elapsed = 24 - (end.utcoffset() - start.utcoffset()).total_seconds() / 3600
+        delta = (end.dst() - start.dst()).total_seconds() / 3600
+        if abs(elapsed - 24) > 1e-6 and abs(delta) > 1e-6:
+            changes.append((i, elapsed - 24))
+    return changes

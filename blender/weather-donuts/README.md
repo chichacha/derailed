@@ -1,7 +1,7 @@
-# Weather Donuts — a year of rain and light
+# Weather Donuts — geographic pastries
 
 A computational illustration experiment by DERAILED. Start with Victoria and
-Vancouver, BC, before expanding to other cities. R establishes the data contract; Blender turns it into a calendar sculpture.
+Vancouver, BC, before expanding to other cities. R establishes the data contract; Blender turns it into a collection of geographic pastries.
 
 ## Pilot
 
@@ -74,7 +74,7 @@ Generated files (ignored by Git):
 - data/refined/daily_weather.json — Blender-ready records plus source metadata
 - data/refined/city_summary.csv — quality checks and city-level summary
 
-## Blender — Rain / Light
+## Blender — geographic pastries
 
 Open `build_weather_donuts.py` **from disk** in Blender's Scripting workspace,
 then click Run Script. It loads `data/refined/daily_weather.json` relative to
@@ -91,45 +91,66 @@ Khronos PBR Neutral or AgX via COLOR_MANAGEMENT. The script falls back to AgX
 if Khronos is unavailable. Set ENGINE to BLENDER_EEVEE_NEXT for quick previews
 on Blender 4.3+; adjust materials, lights and camera manually after building.
 
-### Visual grammar
+### Recipe / visual grammar
 
-One donut = one city-year. Each day occupies one equal angular sector,
-clockwise from January 1 centred at 12 o'clock. Monthly ticks are optional
-(the longest is January); leap years have 366 sectors. Both donuts use the
-same shape, seed and dimensions so the weather, not the pastry, can vary.
+One donut = one city-year. The revised recipe prioritizes the pastry aesthetic.
+Change the variables at the top of `build_weather_donuts.py`:
 
-- **Rain:** blue raised icing strokes project inward from the crown; the
-  additional radial reach encodes daily liquid rain. Zero rain has no
-  stroke. Pink short strokes indicate unknown rain. RAIN_MAPPING = "sqrt"
-  makes small events more visible; "linear" gives proportional radial reach.
-  RAIN_CAP_MM = None uses a single maximum across the selected city-years.
-  Specify a fixed positive mm cap for future cross-artwork comparisons.
-  Values above the cap are clipped; console output reports clipping.
-  The small constant offset of the start point is the same for all marks.
-  Lengths in a perspective image are not a calibrated ruler.
-- **Daylight:** the honey glaze extends outward from a constant crown
-  by a fraction of the torus radius based on sunrise-to-sunset hours
-  (fixed 0–24 hour scale, plus a small baseline). Known adjacent days
-  interpolate continuously between day centres; unknown days use a narrow
-  pink sector. This represents daylight duration, not actual sunshine.
-- **Sunshine:** optional SUNSHINE_ACCENT=True colors the glaze gold according
-  to modelled sunshine / astronomical daylight (nine steps, bounded to 1).
-  Unknown sunshine retains neutral glaze; that option is off by default.
-- Dough stays constant. Color hex values at the top of the Python script let
-  you experiment with different visual palettes.
-- SHOW_LABELS and SHOW_MONTH_TICKS control artwork annotations. The city-year
-  text and scale are independent objects in Blender, so they can be edited.
+| Data | Artist controls | Mapping |
+| --- | --- | --- |
+| Annual known rain (mm) | MM_PER_SPRINKLE = 4.0 | Rounded annual total / shared scale = number of candy sprinkles; positions and colors are reproducible, not daily observations |
+| Requested latitude | GLAZE_POLAR, GLAZE_EQUATOR | Linear RGB interpolation by 1 − abs(latitude)/90; warmer at the equator |
+| Requested longitude | LONGITUDE_TEXTURE, DOUGH_PORE_SCALE | Procedural dough pore frequency increases from west to east |
+| DST transitions | DST_GLITCH, GLITCH_STRENGTH, GLITCH_WIDTH_DAYS | Localized angular step in the glaze edge, centered on each detected transition date |
+| Daylight hours | DAYLIGHT_DRAPE | Subtle seasonal variation of the glaze edge; set to zero to disable |
+| Typography | CITY_FONT, YEAR_FONT, CITY_FONT_SIZE, YEAR_FONT_SIZE | Separate editable Blender text objects; use local font files or None |
+
+The annual count is deliberately linear: approximately one sprinkle per 4 mm
+by default, regardless of city or year. Dates are not encoded in sprinkle
+positions. Missing rain days are counted and reported separately, not filled
+with zero; the labels include a known-total marker when days are missing.
+The script refuses to silently cap or under-pack sprinkle counts. If a city
+is too wet, increase MM_PER_SPRINKLE for all cities (or adjust sprinkle geometry).
+MAX_SPRINKLES is a configurable safety limit.
+
+Latitude and longitude come from the requested city coordinates in the JSON
+cities/provenance metadata, not the ERA5 grid centroid. Both hemispheres use
+the same latitude scale. Longitude is an artistic texture mapping, not a
+physical climate model; the east/west seam at the antimeridian is intentional.
+The two nearby BC cities have very similar colors and textures.
+
+The DST glitch uses the harvested local civil day length and Python IANA
+timezone DST offsets; non-DST clock shifts are not intentionally decorated.
+It is localized around the transition's calendar sector (January 1 centered at
+12 o'clock, clockwise). GLITCH_WIDTH_DAYS deliberately exaggerates the
+visual width, not the amount of lost/gained time. A location without DST has
+no glitch; a timezone database differing from the R environment may disagree
+on historical rules. Set DST_GLITCH=False if timezone data is unavailable.
+Month ticks and an explanatory header are opt-in.
+
+### Font files on macOS
+
+For example, if Source Serif 4 is installed under your user fonts folder:
+```python
+CITY_FONT = "/Users/chisato/Library/Fonts/SourceSerif4-Regular.otf"
+YEAR_FONT = None
+CITY_FONT_SIZE = .19
+YEAR_FONT_SIZE = .105
+```
+Use the actual file path shown in Font Book (right-click the font and choose
+Show in Finder if available). Relative paths are resolved alongside the script;
+`~/Library/Fonts/...` also works. Font files are not bundled or committed.
+The font stays editable in Blender; very long city names scale down to fit.
 
 This is a stylized comparison of ERA5-based estimates, not a station
-observation or an engineering-grade quantitative chart. Keep the same scale
-and calendar orientation for comparisons. For future years, use complete
-calendar-year data and set YEAR and CITY_IDS. Raw/refined files remain ignored.
+observation or a calibrated chart. For future years, use complete calendar-year
+data and set YEAR and CITY_IDS. Raw/refined files remain ignored.
 
 ### Python validation
 
 `python blender/weather-donuts/test_weather_data.py` checks the date contract,
-leap years, unknown values, duplicate and missing dates, and scale functions
-without Blender, R or a network connection.
+leap years, unknown values, duplicate/missing dates, rain count, geographic
+factors and DST without Blender, R or a network connection.
 
 ## Validation
 
@@ -147,4 +168,5 @@ Rscript blender/weather-donuts/R/test_calendar.R
 
 The daily JSON retains its original fields plus day_elapsed_hours (schema 1.1).
 No live responses or R execution are bundled; run locally to validate the data.
+
 
