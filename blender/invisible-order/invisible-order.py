@@ -26,6 +26,7 @@ FPS = 30
 GRID = 12                # DISSECTION only: cuts snap to this grid
 ARC_CHANCE = 0.3         # share of blocks cut with an arc
 CIRCLE_CHANCE = 0.25     # share of blocks punched with a circle
+TRIANGLE_CHANCE = 0.2    # share of blocks cut diagonally into two triangles
 FILL_HOLES = True        # False leaves the punched circles empty
 
 TEXTURE_BUMP = 0.5       # strength of the surface texture, 0 = smooth
@@ -169,6 +170,7 @@ def dissection(n, rng):
     rng.shuffle(rects)
     arcs = round(len(rects) * ARC_CHANCE)
     circles = round(len(rects) * CIRCLE_CHANCE)
+    diagonals = round(len(rects) * TRIANGLE_CHANCE)
     for i, r in enumerate(rects):
         sy = TALL / round(GRID * TALL)
         x0, y0, x1, y1 = r[0] / GRID, r[1] * sy, r[2] / GRID, r[3] * sy
@@ -176,6 +178,12 @@ def dissection(n, rng):
             pieces += arc_cut(x0, y0, x1, y1, rng)
         elif i < arcs + circles:
             pieces += punched(x0, y0, x1, y1, rng)
+        elif diagonals and max(r[2] - r[0], r[3] - r[1]) <= 2.5 * min(r[2] - r[0],
+                                                                      r[3] - r[1]):
+            diagonals -= 1            # skip long strips: their tips are too sharp
+            a, b, c, d = (x0, y0), (x1, y0), (x1, y1), (x0, y1)
+            halves = ((a, b, c), (a, c, d)) if rng.random() < 0.5 else ((a, b, d), (b, c, d))
+            pieces += [solid(list(half)) for half in halves]
         else:
             pieces.append(solid([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]))
     return pieces
