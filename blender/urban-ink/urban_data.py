@@ -48,11 +48,11 @@ def groups(feature, seed):
         "mono": 0,
     }
 
-def select_rings(data, cfg):
-    """Select by bounding-box overlap; retain whole rings incl. courtyard holes."""
+def select_polygons(data, cfg):
+    """Select whole polygons by feature bbox; preserve outer ring and holes."""
     cx, cy = cfg.CENTER_M
     half = cfg.CROP_M / 2
-    rings = []
+    polygons = []
     for feature in data["features"]:
         if feature["area_m2"] < cfg.MIN_AREA_M2:
             continue
@@ -67,10 +67,19 @@ def select_rings(data, cfg):
             for ring in poly:
                 if ring[0] != ring[-1] or len(ring) < 4:
                     raise ValueError(f"Invalid ring: {feature['id']}")
-                rings.append((ring[:-1], feature, values))
-    if not rings:
+            if poly:
+                polygons.append(([ring[:-1] for ring in poly], feature, values))
+    if not polygons:
         raise ValueError("No footprints in selected crop.")
-    return rings
+    return polygons
+
+
+def select_rings(data, cfg):
+    """Original linework, derived from the same outer/hole polygon selection."""
+    return [(ring, feature, values)
+            for poly, feature, values in select_polygons(data, cfg)
+            for ring in poly]
+
 
 def linear_rgba(hexcode):
     def linear(c):

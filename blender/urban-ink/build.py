@@ -24,9 +24,14 @@ for module in (config, urban_data, materials, geometry, nodes, grease, studio):
 
 data = urban_data.read_source(config.LOCATION)
 palette = urban_data.read_palette(config.PALETTE)
-rings = urban_data.select_rings(data, config)
-if config.OUTPUT not in ("geometry_nodes", "grease_pencil"):
+if config.OUTPUT not in ("buildings", "geometry_nodes", "grease_pencil"):
     raise ValueError("Unknown OUTPUT in config.py")
+is_buildings = config.OUTPUT == "buildings"
+if is_buildings and not 0 <= config.MIN_HEIGHT_M <= config.MAX_HEIGHT_M:
+    raise ValueError("Expected 0 <= MIN_HEIGHT_M <= MAX_HEIGHT_M")
+if config.MATERIAL_PRESET not in ("paper", "ceramic", "metal"):
+    raise ValueError("Unknown MATERIAL_PRESET in config.py")
+items = urban_data.select_polygons(data, config) if is_buildings else urban_data.select_rings(data, config)
 
 scene = studio.new_scene()
 scene["source"] = data["meta"]["source"]
@@ -35,17 +40,23 @@ scene["license"] = data["meta"]["license"]
 scene["location"] = config.LOCATION
 scene["palette"] = config.PALETTE
 scene["rule"] = config.RULE
-scene["stroke_count"] = len(rings)
+scene["polygon_count" if is_buildings else "stroke_count"] = len(items)
+scene["height_semantics"] = "Artistic random heights, not observed" if is_buildings else "None"
 
 is_grease = config.OUTPUT == "grease_pencil"
 if config.MATERIAL_MODE not in ("lit", "flat"):
     raise ValueError("MATERIAL_MODE must be lit or flat.")
 inks = materials.palette_materials(palette, grease=is_grease,
-                                  mode=config.MATERIAL_MODE, roughness=config.INK_ROUGHNESS)
+                                  mode=config.MATERIAL_MODE, roughness=config.INK_ROUGHNESS,
+                                  preset=config.MATERIAL_PRESET if is_buildings else None)
 if is_grease:
-    obj = grease.build_grease(scene, rings, config, inks)
+    obj = grease.build_grease(scene, items, config, inks)
+elif is_buildings:
+    obj = geometry.build_buildings(scene, items, config)
+    modifier = nodes.add_building_nodes(obj, config, inks)
+    obj.modifiers.active = modifier
 else:
-    obj = geometry.build_source(scene, rings, config)
+    obj = geometry.build_source(scene, items, config)
     modifier = nodes.add_ink_nodes(obj, config, inks)
     obj.modifiers.active = modifier
 studio.setup(scene, config, palette)
@@ -59,12 +70,15 @@ if bpy.context.window:
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
 scene["material_mode"] = config.MATERIAL_MODE
+scene["material_preset"] = config.MATERIAL_PRESET if is_buildings else "ink"
 if not is_grease:
     print(f"Select '{obj.name}' and open Geometry Nodes in scene '{scene.name}'. "
           f"Modifier: '{modifier.name}'.")
-print(f"Urban Ink: {len(rings):,} rings | {config.PALETTE} | {config.RULE} | {config.OUTPUT}")
+print(f"Urban Ink: {len(items):,} {'polygons' if is_buildings else 'rings'} | {config.PALETTE} | {config.RULE} | {config.OUTPUT}")
 
 slug = f"{config.LOCATION}-{config.PALETTE.lower().replace(' ', '-')}-{config.RULE}-{config.OUTPUT}-{config.MATERIAL_MODE}"
+if is_buildings:
+    slug += f"-{config.MATERIAL_PRESET}"
 if config.RENDER_STILL:
     folder = ROOT / "renders"
     folder.mkdir(exist_ok=True)

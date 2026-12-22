@@ -83,7 +83,10 @@ def setup(scene, cfg, palette):
     half = extent*max(2, cfg.CAMERA_ZOOM*2)
     # Ink sits just above the paper in lit mode, so close contact shadows
     # are visible. Preserve the original flat illustration as an option.
-    z = -max(.02, cfg.STROKE_RADIUS_M*cfg.SCALE*1.3) if cfg.MATERIAL_MODE == "lit" else -1
+    if cfg.OUTPUT == "buildings":
+        z = -.001  # buildings sit on paper, not above it
+    else:
+        z = -max(.02, cfg.STROKE_RADIUS_M*cfg.SCALE*1.3) if cfg.MATERIAL_MODE == "lit" else -1
     bg.from_pydata([(cx-half,cy-half,z),(cx+half,cy-half,z),
                     (cx+half,cy+half,z),(cx-half,cy+half,z)], [], [(0,1,2,3)])
     bg.update()
@@ -114,3 +117,4 @@ def setup(scene, cfg, palette):
     scene.render.image_settings.file_format = "PNG"
     scene.render.film_transparent = False
     scene.frame_set(1)
+

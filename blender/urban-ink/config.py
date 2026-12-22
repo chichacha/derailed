@@ -2,9 +2,13 @@
 
 LOCATION = "shibuya"
 PALETTE = "Porcelain"
-RULE = "area"  # area | compact | type | confetti | mono
+RULE = "confetti"  # area | compact | type | confetti | mono
 SEED = 42
-OUTPUT = "geometry_nodes"  # geometry_nodes | grease_pencil
+OUTPUT = "buildings"  # buildings | geometry_nodes (ink outlines) | grease_pencil
+MIN_HEIGHT_M = 5.0
+MAX_HEIGHT_M = 65.0
+HEIGHT_SEED = 42        # artistic, not measured building heights
+MATERIAL_PRESET = "paper"  # paper | ceramic | metal
 CROP_M = 1500  # camera width in geographical metres
 CENTER_M = (0, 0)
 MIN_AREA_M2 = 0
@@ -14,7 +18,7 @@ STROKE_RADIUS_M = 0.65
 MATERIAL_MODE = "lit"   # lit (Principled BSDF) | flat (original emission ink)
 INK_ROUGHNESS = 0.48
 PAPER_ROUGHNESS = 0.80
-CAMERA_ELEVATION = 90.0  # 90 = overhead, 60 = oblique view
+CAMERA_ELEVATION = 60.0  # 90 = overhead, 60 = oblique view
 CAMERA_AZIMUTH = -45.0   # horizontal orbit direction for oblique views
 CAMERA_ZOOM = 1.0       # higher = wider orthographic view
 KEY_POWER = 900        # watts at 1500 m crop; scaled for other crop sizes
