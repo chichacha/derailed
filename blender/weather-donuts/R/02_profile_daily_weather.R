@@ -30,12 +30,12 @@ summary <- weather |>
     total_sunshine_h = if (anyNA(sunshine_hours)) NA_real_ else sum(sunshine_hours),
     .groups = "drop"
   )
-print(summary)
+print(summary, n = Inf)
 write_csv(summary, file.path(ROOT, "data", "refined", "city_summary.csv"), na = "")
 
 rain_plot <- ggplot(weather, aes(date, rain_mm)) +
   geom_col(fill = "#367D84", width = 1) +
-  facet_wrap(~city, ncol = 1) +
+  facet_wrap(~city, ncol = min(4, n_distinct(weather$city))) +
   scale_x_date(date_breaks = "2 months", date_labels = "%b") +
   labs(title = "A year of rain", subtitle = "Daily rain · Open-Meteo reanalysis",
        x = NULL, y = "Rain (mm)") +
@@ -46,7 +46,7 @@ light_plot <- weather |>
                values_to = "hours") |>
   ggplot(aes(date, hours, colour = measure)) +
   geom_line(linewidth = .5) +
-  facet_wrap(~city, ncol = 1) +
+  facet_wrap(~city, ncol = min(4, n_distinct(weather$city))) +
   scale_colour_manual(values = c(daylight_hours = "#D49436", sunshine_hours = "#367D84"),
                       labels = c(daylight_hours = "Daylight", sunshine_hours = "Sunshine")) +
   scale_x_date(date_breaks = "2 months", date_labels = "%b") +
@@ -57,3 +57,4 @@ light_plot <- weather |>
 
 print(rain_plot)
 print(light_plot)
+

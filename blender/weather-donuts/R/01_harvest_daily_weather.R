@@ -17,11 +17,37 @@ REFRESH_RAW <- FALSE
 
 # Coordinates are chosen city-centre reference points, not weather stations.
 # Geographic IANA time zones define local calendar days, including DST.
-cities <- tribble(
-  ~city_id,    ~city,       ~latitude, ~longitude, ~weather_timezone,
-  "victoria",  "Victoria",   48.4284,  -123.3656, "America/Vancouver",
-  "vancouver", "Vancouver",  49.2827,  -123.1207, "America/Vancouver"
+# "all" harvests all 16 cities; use a vector of IDs to select a subset.
+# Subset runs replace the refined outputs; cached raw responses are kept.
+CITY_IDS <- "all"
+city_catalog <- tribble(
+  ~city_id,      ~city,         ~latitude, ~longitude, ~weather_timezone,
+  "victoria",    "Victoria",      48.4284,  -123.3656, "America/Vancouver",
+  "vancouver",   "Vancouver",     49.2827,  -123.1207, "America/Vancouver",
+  "phoenix",     "Phoenix",       33.4484,  -112.0740, "America/Phoenix",
+  "mexico_city", "Mexico City",   19.4326,   -99.1332, "America/Mexico_City",
+  "lima",        "Lima",         -12.0464,   -77.0428, "America/Lima",
+  "buenos_aires","Buenos Aires", -34.6037,   -58.3816, "America/Argentina/Buenos_Aires",
+  "london",      "London",        51.5074,    -0.1278, "Europe/London",
+  "helsinki",    "Helsinki",      60.1699,    24.9384, "Europe/Helsinki",
+  "marrakech",   "Marrakech",     31.6295,    -7.9811, "Africa/Casablanca",
+  "cape_town",   "Cape Town",    -33.9249,    18.4241, "Africa/Johannesburg",
+  "nairobi",     "Nairobi",       -1.2921,    36.8219, "Africa/Nairobi",
+  "dubai",       "Dubai",         25.2048,    55.2708, "Asia/Dubai",
+  "mumbai",      "Mumbai",        19.0760,    72.8777, "Asia/Kolkata",
+  "singapore",   "Singapore",      1.3521,   103.8198, "Asia/Singapore",
+  "tokyo",       "Tokyo",         35.6762,   139.6503, "Asia/Tokyo",
+  "sydney",      "Sydney",       -33.8688,   151.2093, "Australia/Sydney"
 )
+stopifnot(!anyDuplicated(city_catalog$city_id), length(CITY_IDS) > 0,
+          !anyNA(CITY_IDS), !anyDuplicated(CITY_IDS))
+if (identical(CITY_IDS, "all")) {
+  cities <- city_catalog
+} else {
+  unknown <- setdiff(CITY_IDS, city_catalog$city_id)
+  if (length(unknown)) stop("Unknown city IDs: ", paste(unknown, collapse = ", "))
+  cities <- city_catalog[match(CITY_IDS, city_catalog$city_id), ]
+}
 
 ROOT <- if (dir.exists("blender/weather-donuts")) {
   "blender/weather-donuts"
@@ -41,8 +67,14 @@ EXPECTED_DATES <- seq(START_DATE, END_DATE, by = "day")
 stopifnot(START_DATE <= END_DATE, END_DATE < Sys.Date(),
           nrow(cities) > 0, !anyDuplicated(cities$city_id),
           all(grepl("^[a-z0-9_-]+$", cities$city_id)),
-          all(cities$weather_timezone %in% OlsonNames()))
+          all(cities$weather_timezone %in% OlsonNames()),
+          all(is.finite(cities$latitude) & abs(cities$latitude) <= 90),
+          all(is.finite(cities$longitude) & abs(cities$longitude) <= 180))
 source(file.path(ROOT, "R", "calendar.R"))
+# Check every civil calendar before making API calls.
+walk(unique(cities$weather_timezone), ~local_day_boundaries(EXPECTED_DATES, .x))
+message("Harvesting ", nrow(cities), " cities × ", length(EXPECTED_DATES),
+        " local calendar days (", nrow(cities)*length(EXPECTED_DATES), " rows).")
 
 # ---- Source-aligned retrieval --------------------------------------------
 harvest_city <- function(city_id, city, latitude, longitude, weather_timezone) {
@@ -226,3 +258,4 @@ print(weather |> filter(day_elapsed_hours != 24) |>
         select(city, date, day_elapsed_hours))
 message("Saved ", nrow(weather), " city-day rows and ", nrow(hourly_weather),
         " hourly intervals to ", REFINED_DIR)
+

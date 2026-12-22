@@ -9,13 +9,14 @@ import math
 import importlib
 import random
 import hashlib
+import json
 from types import SimpleNamespace
 
 import bpy
 
 # ── Artist controls ──────────────────────────────────────────────────────
 YEAR = 2025
-CITY_IDS = ("victoria", "vancouver")  # order in the portrait
+CITY_IDS = "all"         # all harvested cities in provenance order; or tuple of IDs
 MM_PER_SPRINKLE = 4.0    # shared scale: ~250 candies for 1000 mm of annual rain
 SPRINKLE_DISTRIBUTION = "monthly"  # "monthly" or "scattered" (uniform around ring)
 SPRINKLE_LENGTH = .050    # slightly smaller candies fit dense rainy months
@@ -33,7 +34,10 @@ GLAZE_POLAR = "#779CCB"
 GLAZE_EQUATOR = "#FF9D56"
 LONGITUDE_TEXTURE = True
 DOUGH_PORE_SCALE = (42, 92)  # west to east (artistic, not climatic)
-LAYOUT = "portrait"
+LAYOUT = "auto"          # auto: portrait for 1–2, grid for 3+; or portrait/landscape/grid
+GRID_COLUMNS = 4         # 16 cities = 4 × 4
+GRID_SPACING = 3.28
+GRID_PIXELS_PER_CELL = 540  # 4 × 4 = 2160 × 2160 (full resolution)
 PREVIEW = True
 ENGINE = "CYCLES"
 AUTO_RENDER = False
@@ -313,31 +317,60 @@ def text_obj(scene, body, loc, size, mat, font=None, max_width=None):
     return obj
 
 
-def setup_studio(scene, centers, label_mat, year_font):
-    wide = LAYOUT == "landscape"
-    extent = max(abs(x if wide else y) for x, y in centers) + 1.72
-    # Largest camera dimension is the long axis. Keep equal scale per donut.
-    # For 2 cities, 1080 x 1920 / 1920 x 1080 works; other counts use
-    # a custom aspect ratio so they never crop.
-    short_span = 4.25
-    long_px = max(1920, round(1080 * (2*extent + .55) / short_span))
-    long_px += long_px % 2
-    scene.render.resolution_x, scene.render.resolution_y = (
-        (long_px, 1080) if wide else (1080, long_px))
+def layout_centers(n, layout):
+    if layout in ("portrait", "landscape"):
+        offsets = [(i-(n-1)/2)*GRID_SPACING for i in range(n)]
+        centers = [(v, 0) if layout == "landscape" else (0, -v) for v in offsets]
+        return centers, (n, 1) if layout == "landscape" else (1, n)
+    cols = min(GRID_COLUMNS, n)
+    rows = math.ceil(n/cols)
+    centers = []
+    for row in range(rows):
+        count = min(cols, n-row*cols)
+        for col in range(count):
+            centers.append(((col-(count-1)/2)*GRID_SPACING,
+                            ((rows-1)/2-row)*GRID_SPACING))
+    return centers, (cols, rows)
+
+
+def setup_studio(scene, centers, label_mat, year_font, layout, grid_shape):
+    cols, rows = grid_shape
+    if layout == "grid":
+        scene.render.resolution_x = cols * GRID_PIXELS_PER_CELL
+        scene.render.resolution_y = rows * GRID_PIXELS_PER_CELL
+        # Margin surrounds the outermost month ticks and optional header.
+        width = (cols-1)*GRID_SPACING + 3.8
+        height = (rows-1)*GRID_SPACING + (4.3 if SHOW_HEADER else 3.8)
+        aspect = scene.render.resolution_x/scene.render.resolution_y
+        view_width = max(width, height*aspect)
+        view_height = view_width/aspect
+        ortho = max(view_width, view_height)
+        light_scale = max(1, ortho/7.55)
+    else:
+        wide = layout == "landscape"
+        extent = max(abs(x if wide else y) for x, y in centers) + 1.72
+        short_span = 4.25
+        long_px = max(1920, round(1080 * (2*extent + .55) / short_span))
+        long_px += long_px % 2
+        scene.render.resolution_x, scene.render.resolution_y = (
+            (long_px, 1080) if wide else (1080, long_px))
+        ortho = long_px / 1080 * short_span
+        view_height = short_span if wide else ortho
+        light_scale = max(1, ortho/7.55)
     camera = bpy.data.cameras.new("Weather | orthographic")
     camera.type = "ORTHO"
-    camera.ortho_scale = long_px / 1080 * short_span
+    camera.ortho_scale = ortho
     obj = bpy.data.objects.new("Weather | camera", camera)
     scene.collection.objects.link(obj)
-    obj.location = (0, 0, 15)
+    obj.location = (0, 0, max(15, ortho*1.5))
     obj.rotation_euler = (0, 0, 0)
     scene.camera = obj
     floor_mat = materials.base("Weather | deep teal paper", BACKGROUND, .83)[0]
     make_mesh(scene.collection, "Studio | ground",
               [(-100,-100,-.01),(100,-100,-.01),(100,100,-.01),(-100,100,-.01)],
               [(0,1,2,3)], [floor_mat])
-    studio.area(scene, "Studio | softbox", (-3, 4, 7), 1400, 5, (1,.93,.83), (0,0,0))
-    studio.area(scene, "Studio | fill", (4,-2,5), 500, 4, (.8,.92,1), (0,0,0))
+    studio.area(scene, "Studio | softbox", tuple(v*light_scale for v in (-3,4,7)), 1400*light_scale**2, 5*light_scale, (1,.93,.83), (0,0,0))
+    studio.area(scene, "Studio | fill", tuple(v*light_scale for v in (4,-2,5)), 500*light_scale**2, 4*light_scale, (.8,.92,1), (0,0,0))
     world = bpy.data.worlds.new("Weather | world")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Strength"].default_value = .25
@@ -354,15 +387,17 @@ def setup_studio(scene, centers, label_mat, year_font):
         print(f"{COLOR_MANAGEMENT} unavailable; using AgX.")
         scene.view_settings.view_transform = "AgX"
     if SHOW_HEADER:
-        half_y = camera.ortho_scale / 2 if not wide else short_span / 2
+        half_y = view_height/2
         text_obj(scene, "WEATHER DONUTS", (0, half_y-.23, .005), .15, label_mat, year_font)
         text_obj(scene, f"{YEAR}  ·  1 sprinkle ≈ {MM_PER_SPRINKLE:g} mm of rain",
                  (0, -half_y+.21, .005), .087, label_mat, year_font)
 
 
 def build():
-    if LAYOUT not in ("portrait", "landscape"):
-        raise ValueError("LAYOUT must be portrait or landscape.")
+    if LAYOUT not in ("auto", "portrait", "landscape", "grid"):
+        raise ValueError("LAYOUT must be auto, portrait, landscape or grid.")
+    if GRID_COLUMNS < 1 or GRID_PIXELS_PER_CELL < 1 or GRID_SPACING < 3.2:
+        raise ValueError("Invalid grid columns, resolution or spacing (minimum 3.2).")
     if SPRINKLE_DISTRIBUTION not in ("monthly", "scattered"):
         raise ValueError("SPRINKLE_DISTRIBUTION must be monthly or scattered.")
     if (SPRINKLE_RADIUS <= 0 or SPRINKLE_LENGTH < 2*SPRINKLE_RADIUS
@@ -370,7 +405,19 @@ def build():
         raise ValueError("Invalid sprinkle dimensions, palette or glitch width.")
     if not math.isfinite(MIN_SPRINKLE_SCALE) or not 0 < MIN_SPRINKLE_SCALE <= 1:
         raise ValueError("MIN_SPRINKLE_SCALE must be in (0, 1].")
-    payload, groups = wd.load_year(DATA_PATH, YEAR, CITY_IDS)
+    if CITY_IDS == "all":
+        if not DATA_PATH.is_file():
+            raise FileNotFoundError(f"{DATA_PATH} — run R/01_harvest_daily_weather.R first.")
+        catalog = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+        available = {r["city_id"] for r in catalog["days"] if r["date"][:4] == str(YEAR)}
+        selected = tuple(c["city_id"] for c in catalog["cities"] if c["city_id"] in available)
+    else:
+        if isinstance(CITY_IDS, str):
+            raise ValueError('CITY_IDS must be "all" or a tuple/list of city IDs.')
+        selected = tuple(CITY_IDS)
+    payload, groups = wd.load_year(DATA_PATH, YEAR, selected)
+    layout = ("portrait" if len(groups) <= 2 else "grid") if LAYOUT == "auto" else LAYOUT
+    centers, grid_shape = layout_centers(len(groups), layout)
     recipes = {}
     for city_id, rows in groups.items():
         meta = wd.city_metadata(payload, city_id)
@@ -386,18 +433,13 @@ def build():
     print(f"Shared candy size: {candy_scale:.1%} of configured dimensions.")
     city_font = load_font(CITY_FONT) if SHOW_LABELS else None
     year_font = load_font(YEAR_FONT) if SHOW_LABELS or SHOW_HEADER else None
-    scene = bpy.data.scenes.new(f"Weather Donuts | {YEAR} | {LAYOUT}")
+    scene = bpy.data.scenes.new(f"Weather Donuts | {YEAR} | {layout}")
     if bpy.context.window:
         bpy.context.window.scene = scene
     candy_mats = [materials.base(f"Weather | candy {i+1}", color, .34)[0]
                   for i,color in enumerate(SPRINKLE_PALETTE)]
     label_mat = materials.base("Weather | typography", LABEL, .8)[0]
-    spacing = 3.28
-    centers = []
-    for i, (city_id, rows) in enumerate(groups.items()):
-        offset = (i - (len(groups) - 1)/2) * spacing
-        x, y = (offset, 0) if LAYOUT == "landscape" else (0, -offset)
-        centers.append((x,y))
+    for (city_id, rows), (x, y) in zip(groups.items(), centers):
         collection = bpy.data.collections.new(f"{rows[0]['city']} | {YEAR}")
         scene.collection.children.link(collection)
         parent = bpy.data.objects.new(f"{city_id} | city-year", None)
@@ -455,11 +497,17 @@ def build():
         if SPRINKLE_DISTRIBUTION == "monthly":
             print("  Jan–Dec: " + ", ".join(f"{m['month']:02d}: {m['count']} ({m['rain_mm']:.1f} mm)"
                                             for m in months))
-    setup_studio(scene, centers, label_mat, year_font)
+    setup_studio(scene, centers, label_mat, year_font, layout, grid_shape)
     output = HERE / "renders" / str(YEAR)
     output.mkdir(parents=True, exist_ok=True)
+    selection_name = "-".join(selected)
+    if len(selection_name) > 90:
+        digest = hashlib.sha256(selection_name.encode()).hexdigest()[:8]
+        selection_name = f"{len(selected)}-cities-{digest}"
     scene.render.filepath = str(output / (
-        f"{'-'.join(CITY_IDS)}-{LAYOUT}-geographic-{SPRINKLE_DISTRIBUTION}" + ("-preview" if PREVIEW else "") + ".png"))
+        f"{selection_name}-{layout}-geographic-{SPRINKLE_DISTRIBUTION}" + ("-preview" if PREVIEW else "") + ".png"))
+    scene["city_ids"] = ", ".join(selected)
+    scene["layout"] = layout
     scene["data_path"] = str(DATA_PATH)
     scene["mm_per_sprinkle"] = MM_PER_SPRINKLE
     scene["sprinkle_distribution"] = SPRINKLE_DISTRIBUTION

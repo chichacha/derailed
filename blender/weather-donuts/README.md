@@ -1,19 +1,20 @@
 # Weather Donuts — geographic pastries
 
-A computational illustration experiment by DERAILED. Start with Victoria and
-Vancouver, BC, before expanding to other cities. R establishes the data contract; Blender turns it into a collection of geographic pastries.
+A computational illustration experiment by DERAILED. Starting with Victoria and
+Vancouver, BC, the series now spans 16 cities around the world. R establishes
+the data contract; Blender turns it into a collection of geographic pastries.
 
-## Pilot
+## Global collection
 
 - Period: January 1 – December 31, 2025 (a complete, non-leap calendar year).
-- Two approximate city-centre reference points; 365 days per city, 730 expected rows.
+- Sixteen approximate city-centre reference points; 365 days per city, 5,840 expected rows.
 - Source: [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api),
   explicitly using ERA5 reanalysis (approximately 25 km grid). This combines
   observational information and numerical modelling; it is not station-measured rain
   or a citywide average. Coastal topography and local rainfall may be poorly
   resolved. For station-level fidelity, compare with Environment and Climate
   Change Canada historical station records in a later study.
-- Both cities use the IANA time zone America/Vancouver. The API is requested
+- Each city uses its own IANA time zone (including the half-hour offset in Mumbai). The API is requested
   in UTC at hourly resolution, with a padded day on either side. R aggregates
   the preceding-hour quantities by actual local midnights (including 23-hour
   and 25-hour days). This avoids the API's fixed-offset daily aggregation.
@@ -36,7 +37,16 @@ source("blender/weather-donuts/R/02_profile_daily_weather.R")
 ```
 
 The scripts also work with blender/weather-donuts as the working directory.
-Edit START_DATE, END_DATE and the cities tibble in the first script to expand.
+Edit START_DATE, END_DATE and the `city_catalog` tibble in the first script to expand.
+Defaults: CITY_IDS <- "all". Select a subset with e.g.
+`CITY_IDS <- c("victoria", "tokyo", "mumbai")`.
+Subset runs replace the refined outputs, but preserve the raw cache.
+Victoria and Vancouver retain the original coordinates/cache keys.
+The roster is Victoria, Vancouver, Phoenix, Mexico City, Lima, Buenos Aires,
+London, Helsinki, Marrakech, Cape Town, Nairobi, Dubai, Mumbai, Singapore,
+Tokyo and Sydney. These are illustrative city-centre coordinates, not stations.
+Requests are cached individually; if a new city fails, rerun after fixing the
+issue or waiting for the API quota to reset. Completed raw responses are reused.
 Use geographic IANA time zones (e.g. Asia/Tokyo). Cached original UTC hourly
 JSON responses are reused unless REFRESH_RAW is TRUE. The v2 cache key keeps
 previous daily-response files separate; no need to delete those files.
@@ -84,9 +94,17 @@ are required. The script builds a new scene without deleting existing assets.
 It does not overwrite or save your .blend.
 
 Press F12 to render, or set AUTO_RENDER = True to render directly to
-`renders/2025/`. PREVIEW controls resolution and Cycles samples. The default
-is a 9:16 portrait for the two cities (1080 × 1920 at full resolution).
-Switch LAYOUT to landscape for the side-by-side composition. Choose
+`renders/2025/`. PREVIEW controls resolution and Cycles samples. CITY_IDS = "all" reads every
+city in the selected year, in the JSON provenance order. Or choose an explicit
+tuple, e.g. CITY_IDS = ("victoria", "tokyo", "mumbai"). LAYOUT = "auto" selects
+a 9:16 portrait for one or two cities (1080 × 1920 full resolution), and a
+grid for three or more. LAYOUT = "grid", GRID_COLUMNS = 4,
+GRID_PIXELS_PER_CELL = 540 gives a 4 × 4, 2160 × 2160 image for all 16 cities
+(1080 × 1080 in preview). Set GRID_COLUMNS, GRID_SPACING or camera manually
+for other compositions; incomplete rows are centered. LAYOUT = "landscape"
+or "portrait" forces a single horizontal/vertical arrangement.
+All donuts exist as editable city collections regardless of camera framing.
+Choose
 Khronos PBR Neutral or AgX via COLOR_MANAGEMENT. The script falls back to AgX
 if Khronos is unavailable. Set ENGINE to BLENDER_EEVEE_NEXT for quick previews
 on Blender 4.3+; adjust materials, lights and camera manually after building.
@@ -144,7 +162,8 @@ Latitude and longitude come from the requested city coordinates in the JSON
 cities/provenance metadata, not the ERA5 grid centroid. Both hemispheres use
 the same latitude scale. Longitude is an artistic texture mapping, not a
 physical climate model; the east/west seam at the antimeridian is intentional.
-The two nearby BC cities have very similar colors and textures.
+The two nearby BC cities have very similar colors and textures. Cities at
+similar absolute latitudes also share similar glaze colors across hemispheres.
 
 The DST glitch uses the harvested local civil day length and Python IANA
 timezone DST offsets; non-DST clock shifts are not intentionally decorated.
