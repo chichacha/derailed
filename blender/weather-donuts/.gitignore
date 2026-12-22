@@ -1,0 +1,7 @@
+# Regenerable local data and Blender outputs
+data/raw/
+data/refined/
+renders/
+*.blend
+*.blend[0-9]*
+__pycache__/
