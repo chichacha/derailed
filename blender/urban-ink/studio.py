@@ -28,6 +28,21 @@ def area_light(collection, name, position, target, power, size, color):
     return obj
 
 
+def set_render_engine(scene, requested):
+    """Resolve EEVEE's version-specific engine identifier without changing renderer."""
+    if requested in ("EEVEE", "BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
+        candidates = ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT")
+        for engine in candidates:
+            try:
+                scene.render.engine = engine
+                return engine
+            except (TypeError, ValueError):
+                continue
+        raise RuntimeError("EEVEE is not available in this Blender build.")
+    scene.render.engine = requested
+    return scene.render.engine
+
+
 def setup(scene, cfg, palette):
     cx, cy = (v*cfg.SCALE for v in cfg.CENTER_M)
     extent = cfg.CROP_M * cfg.SCALE
@@ -81,8 +96,8 @@ def setup(scene, cfg, palette):
     world.node_tree.nodes["Background"].inputs["Strength"].default_value = cfg.WORLD_STRENGTH
     scene.world = world
 
-    scene.render.engine = cfg.RENDER_ENGINE
-    if cfg.RENDER_ENGINE == "CYCLES":
+    engine = set_render_engine(scene, cfg.RENDER_ENGINE)
+    if engine == "CYCLES":
         scene.cycles.samples = 64
     if cfg.MATERIAL_MODE == "flat":
         scene.view_settings.view_transform = "Standard"
