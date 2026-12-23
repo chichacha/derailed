@@ -22,7 +22,7 @@ COLLECTION = "PentominoCharacters"
 # face: "AUTO", or a cube number counted top-to-bottom, left-to-right.
 CHARACTERS = {
     #     name                colour     eyes          mouth    accessory     face
-    "F": ("くねくねちゃん",     "#FFADA6", "WINK",       "TONGUE",   "BOW",        "AUTO"),
+    "F": ("くねくねちゃん",     "#FFADA6", "WINK",       "TONGUE",   "PROPELLER",        "AUTO"),
     "I": ("まっすぐおじさん",   "#FDCFAB", "ROUND",      "FLAT",  "NECKTIE",    "AUTO"),
     "L": ("のびのびちゃん",     "#FEE1A7", "SPARKLE",    "O",     "SPROUT",     "AUTO"),
     "N": ("ずらしくん",         "#D2E3AD", "WINK",       "SMIRK", "CAP",        "AUTO"),
@@ -60,8 +60,8 @@ DEFAULT_PROPS = dict(X="MUG", I="SIGN", T="FLAG", U="MINIBLOCK", V="CUSHION", W=
                      Z="YARN", F="SIGNPOST", L="STAR", N="STACK", P="GIFT", Y="BALLOON")
 ACCESSORIES = ["NONE", "GLASSES", "TOPHAT", "CAP", "BERET", "CROWN", "BOW", "BOWTIE",
                "FLOWER", "SPROUT", "HEADPHONES", "MUSTACHE", "SCARF",
-               "NECKTIE", "WHISTLE", "HEADBAND", "HEART", "CLIPBOARD", "PENCIL"]
-DEFAULT_EXTRAS = dict(X="GLASSES", T="CLIPBOARD", I="PENCIL", F="FLOWER", L="BOWTIE", N="PENCIL",
+               "NECKTIE", "WHISTLE", "HEADBAND", "HEART", "CLIPBOARD", "PENCIL", "PROPELLER"]
+DEFAULT_EXTRAS = dict(X="GLASSES", T="CLIPBOARD", I="PENCIL", F="BOW", L="BOWTIE", N="PENCIL",
                       P="FLOWER", U="BOW", V="GLASSES", W="GLASSES", Z="FLOWER", Y="SCARF")
 # hidden on the back, revealed when they spin
 BACKS = ["NONE", "SECRETFACE", "BACKPACK", "WINGS", "TAIL", "CAPE", "LADDER",
@@ -432,6 +432,18 @@ def accessory(root, kind, x, z):
             tube(root, [(cx - 0.14, -0.63, row), (cx - 0.11, -0.63, row - 0.035),
                         (cx - 0.06, -0.63, row + 0.04)], 0.012, GREEN)
             tube(root, [(cx - 0.01, -0.63, row), (cx + 0.14, -0.63, row)], 0.012, DARK)
+    elif kind == "PROPELLER":  # F wants to Fly
+        solid("BALL", root, (x, 0, top), (0.7, 0.7, 0.34), "#85D7EF")
+        tube(root, [(x, 0, top + 0.12), (x, 0, top + 0.34)], 0.025, DARK)
+        rotor = link("Spin_rotor", None, root, (x, 0, top + 0.36))
+        for side, colour in ((-1, RED), (1, GOLD)):
+            solid("BALL", rotor, (side * 0.21, 0, 0), (0.4, 0.15, 0.05), colour)
+        s = bpy.context.scene.pento_chars
+        if s.spin != "OFF":  # four extra turns per loop
+            frames = round(s.seconds * 24)
+            for f in range(frames):
+                rotor.rotation_euler = (0, 0, math.tau * 4 * f / frames)
+                rotor.keyframe_insert("rotation_euler", index=2, frame=f + 1)
     elif kind == "PENCIL":
         tube(root, [(x + 0.24, -0.56, z + 0.2), (x + 0.5, -0.56, z + 0.48)], 0.045, GOLD)
         tube(root, [(x + 0.17, -0.56, z + 0.125), (x + 0.24, -0.56, z + 0.2)], 0.022, DARK)
