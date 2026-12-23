@@ -62,12 +62,13 @@ ACCESSORIES = ["NONE", "GLASSES", "TOPHAT", "CAP", "BERET", "CROWN", "BOW", "BOW
                "FLOWER", "SPROUT", "HEADPHONES", "MUSTACHE", "SCARF",
                "NECKTIE", "WHISTLE", "HEADBAND", "HEART", "CLIPBOARD", "PENCIL", "PROPELLER"]
 DEFAULT_EXTRAS = dict(X="GLASSES", T="CLIPBOARD", I="PENCIL", F="BOW", L="BOWTIE", N="PENCIL",
-                      P="FLOWER", U="BOW", V="GLASSES", W="GLASSES", Z="FLOWER", Y="SCARF")
+                      P="PENCIL", U="BOW", V="GLASSES", W="GLASSES", Z="FLOWER", Y="SCARF")
 # hidden on the back, revealed when they spin
 BACKS = ["NONE", "SECRETFACE", "BACKPACK", "WINGS", "TAIL", "CAPE", "LADDER",
-         "PATCH", "STAR", "ZIPPER", "NOTE"]
-DEFAULT_BACKS = dict(X="SECRETFACE", I="BACKPACK", T="NOTE", F="WINGS", L="LADDER", N="PATCH",
-                     P="STAR", U="TAIL", V="CAPE", W="BACKPACK", Z="ZIPPER", Y="TAIL")
+         "PATCH", "STAR", "ZIPPER", "NOTE",
+         "PILLOW", "MAP", "MANYP", "FREESEAT", "HUGSIGN", "BOUQUET", "WHY", "ZZZ"]
+DEFAULT_BACKS = dict(X="SECRETFACE", I="PILLOW", T="FREESEAT", F="WINGS", L="LADDER", N="MAP",
+                     P="MANYP", U="HUGSIGN", V="CAPE", W="BOUQUET", Z="ZZZ", Y="WHY")
 FACES = ["AUTO", "1", "2", "3", "4", "5"]
 DARK, WHITE, RED, PINK = "#22222B", "#FFFFFF", "#D94452", "#FF6F91"
 GOLD, GREEN = "#F5C542", "#4F9D4A"
@@ -501,18 +502,46 @@ def surprise(root, kind, z):
             h = z - 0.36 + i * 0.09
             tube(root, [(-0.06, -0.51, h), (0.06, -0.51, h)], 0.012, DARK)
         solid("BOX", root, (0, -0.55, z + 0.3), (0.09, 0.06, 0.18), GOLD)
+    elif kind == "PILLOW":  # I: lying down is preparing to move forward
+        solid("BALL", root, (0, -0.6, z), (0.82, 0.3, 0.54), WHITE)
+        letter(root, "ひとやすみ", (0, -0.77, z), 0.11)
+    elif kind == "MAP":  # N: the map that looked wrong shows a new path
+        for i in range(3):
+            solid("BOX", root, ((i - 1) * 0.23, -0.52, z + (0.07 if i == 1 else 0)),
+                  (0.23, 0.04, 0.56), "#F6E7C1")
+        tube(root, [(-0.28, -0.56, z - 0.18), (-0.1, -0.56, z + 0.02), (0.08, -0.56, z - 0.05),
+                    (0.24, -0.56, z + 0.19)], 0.018, RED)
+    elif kind == "MANYP":  # P: the village has too many Ps
+        for i, (px, pz) in enumerate(((-0.24, 0.22), (0.05, 0.27), (0.27, 0.1), (-0.1, 0.02),
+                                      (-0.27, -0.21), (0.07, -0.24), (0.26, -0.18))):
+            letter(root, "P", (px, -0.52, z + pz), 0.2 + 0.03 * (i % 3), WHITE)
+    elif kind in ("FREESEAT", "HUGSIGN"):  # T's secret plan, U's free hug shop
+        solid("BOX", root, (0, -0.52, z), (0.76, 0.05, 0.46), WHITE)
+        lines = ("今日は", "自由席") if kind == "FREESEAT" else ("ハグ", "無料")
+        for i, text in enumerate(lines):
+            letter(root, text, (0, -0.565, z + 0.09 - i * 0.2), 0.17, RED)
+    elif kind == "BOUQUET":  # W remembers every flower on the way
+        for fx, fz, colour in ((-0.2, 0.16, PINK), (0.02, 0.28, WHITE), (0.22, 0.14, GOLD)):
+            tube(root, [(0, -0.55, z - 0.35), (fx, -0.55, z + fz)], 0.022, GREEN)
+            solid("BALL", root, (fx, -0.57, z + fz), (0.2, 0.12, 0.2), colour)
+        solid("BALL", root, (0, -0.57, z - 0.22), (0.18, 0.12, 0.1), RED)
+    elif kind == "WHY":  # Y starts with a question
+        letter(root, "?", (0, -0.53, z), 0.85, WHITE)
+    elif kind == "ZZZ":  # Z: even bridges need a rest
+        for i, size in enumerate((0.22, 0.32, 0.44)):
+            letter(root, "z", (-0.24 + i * 0.22, -0.53, z - 0.24 + i * 0.22), size)
     elif kind == "NOTE":
         solid("BOX", root, (0, -0.51, z), (0.56, 0.04, 0.56), "#FFE66D", (0, -0.1, 0))
         for i in range(3):
             tube(root, [(-0.18, -0.545, z + 0.13 - i * 0.14), (0.18, -0.545, z + 0.13 - i * 0.14)], 0.016, DARK)
 
 
-def letter(parent, text, loc, size):
+def letter(parent, text, loc, size, colour=DARK):
     curve = bpy.data.curves.new(f"Letter_{text}", "FONT")
     curve.body, curve.size = text, size
     curve.align_x, curve.align_y = "CENTER", "CENTER"
     curve.extrude, curve.bevel_depth = 0.025, 0.012
-    curve.materials.append(material(DARK, 0.8))
+    curve.materials.append(material(colour, 0.8))
     obj = link(f"Letter_{text}", curve, parent, loc)
     obj.rotation_euler = (math.pi / 2, 0, 0)
 
