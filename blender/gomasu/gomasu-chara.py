@@ -11,6 +11,7 @@ import bpy
 import bmesh
 import json
 import math
+import os
 import random
 from mathutils import Matrix, Vector, noise
 
@@ -764,6 +765,7 @@ class PCSettings(bpy.types.PropertyGroup):
     wave: bpy.props.FloatProperty(name="Wave delay", default=0.0, min=0, max=1, update=on_style)
     solo: bpy.props.BoolProperty(name="Close-up of selected", update=on_style)
     letters: bpy.props.EnumProperty(name="Letters", items=enum(["BOTH", "FRONT", "BACK", "OFF"]), update=on_style)
+    export_dir: bpy.props.StringProperty(name="Export folder", subtype="DIR_PATH", default="//models/")
     colour_file: bpy.props.StringProperty(name="Colour JSON", subtype="FILE_PATH", update=on_style)
 
 
@@ -797,6 +799,86 @@ class PC_OT_reset(bpy.types.Operator):
         return {"FINISHED"}
 
 
+def under(obj, ancestor):
+    while obj:
+        if obj == ancestor:
+            return True
+        obj = obj.parent
+    return False
+
+
+def export_character(name, folder):
+    """Save one character at the origin as <name>.glb, with nodes body, rotor and prop."""
+    col = bpy.data.collections[COLLECTION]
+    bpy.context.view_layer.update()
+    graph = bpy.context.evaluated_depsgraph_get()
+    root = col.objects[f"Char_{name}"]
+    spin = next(o for o in root.children if o.name.startswith("Spin_"))
+    rotor = next((o for o in col.objects if o.name.startswith("Spin_rotor") and under(o, root)), None)
+    to_root = root.matrix_world.inverted()
+
+    sources = [o for o in col.objects
+               if under(o, root) and o.type in {"MESH", "CURVE", "FONT"}
+               and not o.name.startswith("Name_")]
+    temps, groups = [], {}
+
+    def group(key, matrix):
+        if key not in groups:
+            empty = bpy.data.objects.new(key, None)
+            col.objects.link(empty)
+            empty.matrix_world = matrix
+            groups[key] = (empty, matrix)
+            temps.append(empty)
+        return groups[key]
+
+    for obj in sources:
+        rel = to_root @ obj.matrix_world
+        if rotor and under(obj, rotor):
+            parent, base = group("rotor", to_root @ rotor.matrix_world)
+        else:
+            parent, base = group("body" if under(obj, spin) else "prop", root.matrix_world @ to_root)
+        mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(graph))
+        copy = bpy.data.objects.new(f"part_{name}", mesh)
+        col.objects.link(copy)
+        copy.parent = parent
+        copy.matrix_basis = base.inverted() @ rel
+        temps.append(copy)
+
+    for obj in bpy.context.selected_objects:
+        obj.select_set(False)
+    for obj in temps:
+        obj.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=f"{folder}/{name}.glb", export_format="GLB",
+                              use_selection=True, export_animations=False)
+    meshes = [o.data for o in temps if o.data]
+    for obj in temps:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.batch_remove(meshes)
+
+
+class PC_OT_export(bpy.types.Operator):
+    bl_idname = "pento_chars.export"
+    bl_label = "Export 12 GLB files"
+
+    def execute(self, context):
+        s = context.scene.pento_chars
+        if s.export_dir.startswith("//") and not bpy.data.filepath:
+            self.report({"ERROR"}, "Save the .blend first, or choose an export folder")
+            return {"CANCELLED"}
+        folder = bpy.path.abspath(s.export_dir).rstrip("/\\")
+        os.makedirs(folder, exist_ok=True)
+        keep = (s.spin, s.plaster)
+        # rebuild still and with plain materials: procedural textures do not survive glTF
+        s.spin, s.plaster = "OFF", 0.0
+        try:
+            for name in SHAPES:
+                export_character(name, folder)
+        finally:
+            s.spin, s.plaster = keep
+        self.report({"INFO"}, f"Saved 12 models to {folder}")
+        return {"FINISHED"}
+
+
 class PC_PT_panel(bpy.types.Panel):
     bl_label = "Character Generator"
     bl_space_type = "VIEW_3D"
@@ -812,11 +894,14 @@ class PC_PT_panel(bpy.types.Panel):
         layout.operator("pento_chars.randomise", text="Randomise everyone").everyone = True
         layout.operator("pento_chars.reset")
         layout.separator()
+        layout.prop(s, "export_dir")
+        layout.operator("pento_chars.export")
+        layout.separator()
         for key in ("gap", "rounding", "roughness", "plaster", "lumps", "mouth_size", "colour_file", "spin", "seconds", "wave", "solo", "letters"):
             layout.prop(s, key)
 
 
-CLASSES = (PCSettings, PC_OT_random, PC_OT_reset, PC_PT_panel)
+CLASSES = (PCSettings, PC_OT_random, PC_OT_reset, PC_OT_export, PC_PT_panel)
 
 
 def register():
