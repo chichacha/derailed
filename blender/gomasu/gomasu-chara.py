@@ -856,9 +856,66 @@ def export_character(name, folder):
     bpy.data.batch_remove(meshes)
 
 
+# a solved 6 x 10 board, top row first
+BOARD = ["PPIIIIINNN", "PPPZZXNNWW", "TTTZXXXWWL", "VTZZFXUWUL", "VTFFFYUUUL", "VVVFYYYYLL"]
+
+
+def export_puzzle(folder):
+    """Save puzzle.glb: 12 pieces in board positions with only a face and a letter."""
+    col = bpy.data.collections[COLLECTION]
+    s = bpy.context.scene.pento_chars
+    all_looks = looks()
+    before = set(col.objects)
+    pieces = {}
+    for name in SHAPES:
+        piece = link(f"piece_{name}", None, None)
+        pieces[name] = piece
+        cells = [(c, r) for r, row in enumerate(BOARD) for c, ch in enumerate(row) if ch == name]
+        pos = {(c, r): (c - 4.5, 2.5 - r) for c, r in cells}
+        colours = colours_for(name, s.colour_file)
+        for i, (x, z) in enumerate(pos.values()):
+            soft_cube(piece, (x, 0, z), 1 - s.gap, s.rounding, s.lumps, colours[i], s.roughness)
+        # cubes are placed, never rotated, so every face stays upright
+        free = [c for c in cells if (c[0], c[1] - 1) not in pos]
+        middle = sum(c for c, r in cells) / 5
+        head = min(free, key=lambda c: (c[1], abs(c[0] - middle)))
+        x, z = pos[head]
+        eyes(piece, all_looks[name]["eyes"], x, z)
+        mouth(piece, all_looks[name]["mouth"], x, z, s.mouth_size)
+        lx, lz = max(pos.values(), key=lambda q: (q[0] - x) ** 2 + (q[1] - z) ** 2)
+        letter(piece, name, (lx, -0.52, lz), 0.55)
+
+    bpy.context.view_layer.update()
+    graph = bpy.context.evaluated_depsgraph_get()
+    created = [o for o in col.objects if o not in before]
+    temps, keep = [], []
+    for obj in created:
+        if obj in pieces.values():
+            keep.append(obj)
+            continue
+        mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(graph))
+        copy = bpy.data.objects.new("part", mesh)
+        col.objects.link(copy)
+        copy.parent = obj.parent
+        copy.matrix_basis = obj.matrix_world.copy()
+        temps.append(copy)
+
+    for obj in bpy.context.selected_objects:
+        obj.select_set(False)
+    for obj in keep + temps:
+        obj.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=f"{folder}/puzzle.glb", export_format="GLB",
+                              use_selection=True, export_animations=False)
+    everything = created + temps
+    datas = {o.data for o in everything if o.data}
+    for obj in everything:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.batch_remove([d for d in datas if d.users == 0])
+
+
 class PC_OT_export(bpy.types.Operator):
     bl_idname = "pento_chars.export"
-    bl_label = "Export 12 GLB files"
+    bl_label = "Export GLB files"
 
     def execute(self, context):
         s = context.scene.pento_chars
@@ -873,9 +930,10 @@ class PC_OT_export(bpy.types.Operator):
         try:
             for name in SHAPES:
                 export_character(name, folder)
+            export_puzzle(folder)
         finally:
             s.spin, s.plaster = keep
-        self.report({"INFO"}, f"Saved 12 models to {folder}")
+        self.report({"INFO"}, f"Saved 12 characters and puzzle.glb to {folder}")
         return {"FINISHED"}
 
 
