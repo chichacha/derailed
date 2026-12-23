@@ -9,10 +9,13 @@ Rebuild only replaces objects in the "PentominoCharacters" collection.
 """
 import bpy
 import bmesh
+import csv
 import json
 import math
 import os
 import random
+import re
+from contextlib import contextmanager
 from mathutils import Matrix, Vector, noise
 
 COLLECTION = "PentominoCharacters"
@@ -596,6 +599,10 @@ def clear():
     for obj in list(col.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
     bpy.data.batch_remove([d for d in set(datas) if d.users == 0])
+    col.hide_viewport = col.hide_render = False
+    puzzle = bpy.data.collections.get("PentominoPuzzle")
+    if puzzle:
+        puzzle.hide_viewport = puzzle.hide_render = True
     for action in list(bpy.data.actions):
         if action.name.startswith("Spin_") and action.users == 0:
             bpy.data.actions.remove(action)
@@ -710,6 +717,320 @@ def stage():
         bg.inputs["Strength"].default_value = 0.4
 
 
+# ------------------------------------------------------------------ SOLUTIONS (pure Python)
+def orientations(cells):
+    """Every turn and flip, as sorted (column, row) offsets from the bounding box corner."""
+    found = set()
+    for flip in (1, -1):
+        pts = [(x * flip, y) for x, y in cells]
+        for _ in range(4):
+            pts = [(-y, x) for x, y in pts]
+            mx, my = min(x for x, y in pts), min(y for x, y in pts)
+            found.add(tuple(sorted((x - mx, y - my) for x, y in pts)))
+    return sorted(found)
+
+
+def parse_csv(path):
+    """Rows of (id, level, [(letter, orientation, x, y) x12]). Each entry is like F050010:
+    letter, orientation number, column, 0, row, 0. The board is 6 wide and 10 tall, and
+    the position is the piece's first square, reading row by row."""
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    out = []
+    for row in rows:
+        entries = re.findall(r"([FILNPTUVWXYZ])(\d\d)(\d)0(\d)0", row["Answer"])
+        if len(entries) != 12:
+            raise ValueError(f"Cannot read row {row['Group number']}")
+        out.append((row["Group number"], int(row["Level"]),
+                    [(k, int(o), int(x), int(y)) for k, o, x, y in entries]))
+    return out
+
+
+def anchored(cells):
+    """Orientations measured from the first square in reading order."""
+    shapes = []
+    for shape in orientations(cells):
+        ax, ay = min(shape, key=lambda c: (c[1], c[0]))
+        shapes.append(tuple((x - ax, y - ay) for x, y in shape))
+    return shapes
+
+
+def fits(entries, domains, width=6, height=10):
+    """All ways to fill the board with these anchors. Returns the shapes each key can take."""
+    options = []
+    for k, o, x, y in entries:
+        masks = []
+        for shape in domains[(k, o)]:
+            if all(0 <= x + a < width and 0 <= y + b < height for a, b in shape):
+                masks.append((sum(1 << ((y + b) * width + x + a) for a, b in shape), shape))
+        options.append(((k, o), masks))
+    options.sort(key=lambda item: len(item[1]))
+    support = {key: set() for key, _ in options}
+    chosen = []
+
+    def step(i, used):
+        if i == len(options):
+            for (key, _), shape in zip(options, chosen):
+                support[key].add(shape)
+            return
+        for mask, shape in options[i][1]:
+            if not used & mask:
+                chosen.append(shape)
+                step(i + 1, used | mask)
+                chosen.pop()
+
+    step(0, 0)
+    return support
+
+
+def learn_shapes(rows):
+    """Deduce which shape each (letter, orientation number) means."""
+    domains = {(k, o): set(anchored(SHAPES[k])) for _, _, e in rows for k, o, _, _ in e}
+    changed = True
+    while changed:
+        changed = False
+        for ident, _, entries in rows:
+            if all(len(domains[(k, o)]) == 1 for k, o, _, _ in entries):
+                continue
+            for key, shapes in fits(entries, domains).items():
+                if not shapes:
+                    raise ValueError(f"Row {ident} does not fit the board")
+                if shapes != domains[key]:
+                    domains[key], changed = shapes, True
+    return domains
+
+
+def decode(path):
+    """Solutions turned to a 10 x 6 landscape board. Per piece: cell numbers row*10+column,
+    with the face cube first and the letter cube last."""
+    rows = parse_csv(path)
+    domains = learn_shapes(rows)
+    solutions = []
+    for ident, level, entries in rows:
+        pieces, used = [], set()
+        for k, o, x, y in entries:
+            if len(domains[(k, o)]) != 1:
+                raise ValueError(f"Not enough data to tell what {k}{o:02d} looks like")
+            shape = next(iter(domains[(k, o)]))
+            # quarter turn (not a mirror): portrait 6 x 10 becomes landscape 10 x 6
+            cells = sorted(((y + b, 5 - (x + a)) for a, b in shape), key=lambda c: (c[1], c[0]))
+            used.update(cells)
+            middle = sum(c for c, r in cells) / 5
+            free = [c for c in cells if (c[0], c[1] - 1) not in cells]
+            face = min(free, key=lambda c: (c[1], abs(c[0] - middle), c[0]))
+            far = max(cells, key=lambda c: (c[0] - face[0]) ** 2 + (c[1] - face[1]) ** 2)
+            order = [face] + [c for c in cells if c not in (face, far)] + [far]
+            pieces.append({"id": k, "cells": [r * 10 + c for c, r in order]})
+        if len(used) != 60:
+            raise ValueError(f"Row {ident} overlaps")
+        pieces.sort(key=lambda p: p["id"])
+        solutions.append({"id": ident, "level": level, "pieces": pieces})
+    return solutions
+
+
+# ------------------------------------------------------------------ PUZZLE FROM CSV
+PUZZLE = "PentominoPuzzle"
+CACHE = {}
+
+
+def load_solutions(s):
+    path = bpy.path.abspath(s.csv_path)
+    stamp = (path, os.path.getmtime(path))
+    if stamp not in CACHE:
+        CACHE.clear()
+        CACHE[stamp] = decode(path)
+    return CACHE[stamp]
+
+
+@contextmanager
+def into(collection_name):
+    """Make link() put new objects in another collection."""
+    global COLLECTION
+    old, COLLECTION = COLLECTION, collection_name
+    try:
+        yield
+    finally:
+        COLLECTION = old
+
+
+def empty_collection(name):
+    col = bpy.data.collections.get(name)
+    if not col:
+        col = bpy.data.collections.new(name)
+        bpy.context.scene.collection.children.link(col)
+    datas = [o.data for o in col.objects if o.data]
+    for obj in list(col.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.batch_remove([d for d in set(datas) if d.users == 0])
+    return col
+
+
+def make_parts(name, s):
+    """Three reusable parts at the origin: cube_X, face_X, letter_X."""
+    look = looks()[name]
+    colour = colours_for(name, s.colour_file)[0]
+    cube, face, tag = (link(f"{kind}_{name}", None, None) for kind in ("cube", "face", "letter"))
+    soft_cube(cube, (0, 0, 0), 1 - s.gap, s.rounding, s.lumps, colour, s.roughness)
+    eyes(face, look["eyes"], 0, 0)
+    mouth(face, look["mouth"], 0, 0, s.mouth_size)
+    letter(tag, name, (0, -0.52, 0), 0.55)
+    return cube, face, tag
+
+
+def copy_tree(source, parent_name):
+    """A linked copy (shared mesh data) of a part and its children."""
+    top = link(parent_name, None, None)
+    for child in source.children:
+        obj = link(child.name, child.data, top)
+        obj.matrix_basis = child.matrix_basis.copy()
+        for mod in child.modifiers:
+            new = obj.modifiers.new(mod.name, mod.type)
+            new.width, new.segments = mod.width, mod.segments
+    return top
+
+
+def cell_position(cell):
+    row, column = divmod(cell, 10)
+    return Vector((column - 4.5, 0, 2.5 - row))
+
+
+def build_puzzle():
+    """One solution, or an animation in which the cubes fly from each solution to the next."""
+    s = bpy.context.scene.pento_chars
+    solutions = load_solutions(s)
+    first = min(s.solution, len(solutions)) - 1
+    steps = solutions[first:first + s.steps]
+    col = empty_collection(PUZZLE)
+    with into(PUZZLE):
+        movers = []
+        for index, name in enumerate(SHAPES):
+            cube, face, tag = make_parts(name, s)
+            cubes = [cube] + [copy_tree(cube, f"cube_{name}") for _ in range(4)]
+            movers.append(cubes)
+            for n, solution in enumerate(steps):
+                cells = solution["pieces"][sorted(SHAPES).index(name)]["cells"]
+                for i, obj in enumerate(cubes):
+                    obj.location = cell_position(cells[i])
+                    if len(steps) > 1:
+                        # hold one second, then travel for one second
+                        start = n * 48 + 1
+                        obj.keyframe_insert("location", frame=start)
+                        obj.keyframe_insert("location", frame=start + 24)
+                        if n < len(steps) - 1:
+                            after = steps[n + 1]["pieces"][sorted(SHAPES).index(name)]["cells"]
+                            mid = (obj.location + cell_position(after[i])) / 2
+                            obj.location = mid + Vector((0, -1.2 - index * 0.35, 0))
+                            obj.keyframe_insert("location", frame=start + 36)
+            face.parent, tag.parent = cubes[0], cubes[4]
+
+        cam = bpy.data.cameras.new("PZ_Camera")
+        cam.type, cam.ortho_scale = "ORTHO", 12
+        camera = link("PZ_Camera", cam, None, (0, -30, 0))
+        camera.rotation_euler = (math.pi / 2, 0, 0)
+        for name, energy, rot in (("Sun", 2.0, (50, 0, -35)), ("Fill", 0.6, (70, 0, 45))):
+            sun = bpy.data.lights.new(f"PZ_{name}", "SUN")
+            sun.energy, sun.angle = energy, math.radians(35)
+            link(f"PZ_{name}", sun, None).rotation_euler = [math.radians(a) for a in rot]
+
+    scene = bpy.context.scene
+    scene.camera = camera
+    scene.render.resolution_x, scene.render.resolution_y = 1600, 1000
+    scene.render.fps = 24
+    scene.frame_start, scene.frame_end = 1, max(1, (len(steps) - 1) * 48 + 25 if len(steps) > 1 else 1)
+    scene.frame_set(1)
+    # keep the character line-up out of the picture
+    characters = bpy.data.collections.get("PentominoCharacters")
+    if characters:
+        characters.hide_viewport = characters.hide_render = True
+    col.hide_viewport = col.hide_render = False
+
+
+def export_kit(folder):
+    """kit.glb (36 named parts at the origin) plus solutions.json."""
+    s = bpy.context.scene.pento_chars
+    solutions = load_solutions(s)
+    collections = [c for c in (bpy.data.collections.get("PentominoCharacters"),
+                               bpy.data.collections.get(PUZZLE)) if c]
+    visible = [(c, c.hide_viewport, c.hide_render) for c in collections]
+    renamed = []
+    keep = s.plaster
+    s.plaster = 0.0  # plain colours survive glTF
+    temp = "PentominoKit"
+    col = empty_collection(temp)
+    try:
+        with into(temp):
+            roots = []
+            for name in SHAPES:
+                for kind, part in zip(("cube", "face", "letter"), make_parts(name, s)):
+                    wanted = f"{kind}_{name}"
+                    if part.name != wanted:
+                        other = bpy.data.objects[wanted]
+                        other.name = wanted + "_held"
+                        renamed.append((other, wanted))
+                        part.name = wanted
+                    roots.append(part)
+        bpy.context.view_layer.update()
+        graph = bpy.context.evaluated_depsgraph_get()
+        baked = []
+        for obj in list(col.objects):
+            if obj in roots:
+                continue
+            mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(graph))
+            copy = bpy.data.objects.new("mesh", mesh)
+            col.objects.link(copy)
+            copy.parent, copy.matrix_basis = obj.parent, obj.matrix_world.copy()
+            baked.append(copy)
+        for obj in bpy.context.selected_objects:
+            obj.select_set(False)
+        for obj in roots + baked:
+            obj.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=f"{folder}/kit.glb", export_format="GLB",
+                                  use_selection=True, export_animations=False)
+    finally:
+        empty_collection(temp)
+        bpy.data.collections.remove(col)
+        s.plaster = keep
+        for obj, name in renamed:
+            obj.name = name
+        for c, in_viewport, in_render in visible:
+            c.hide_viewport, c.hide_render = in_viewport, in_render
+    with open(f"{folder}/solutions.json", "w", encoding="utf-8") as fh:
+        json.dump({"width": 10, "height": 6, "solutions": solutions}, fh, separators=(",", ":"))
+
+
+class PC_OT_puzzle(bpy.types.Operator):
+    bl_idname = "pento_chars.puzzle"
+    bl_label = "Build puzzle / animation"
+
+    def execute(self, context):
+        try:
+            build_puzzle()
+        except (OSError, ValueError, KeyError) as err:
+            self.report({"ERROR"}, f"Solutions CSV: {err}")
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+class PC_OT_kit(bpy.types.Operator):
+    bl_idname = "pento_chars.kit"
+    bl_label = "Export kit + solutions"
+
+    def execute(self, context):
+        s = context.scene.pento_chars
+        if s.export_dir.startswith("//") and not bpy.data.filepath:
+            self.report({"ERROR"}, "Save the .blend first, or choose an export folder")
+            return {"CANCELLED"}
+        folder = bpy.path.abspath(s.export_dir).rstrip("/\\")
+        os.makedirs(folder, exist_ok=True)
+        try:
+            export_kit(folder)
+        except (OSError, ValueError, KeyError) as err:
+            self.report({"ERROR"}, f"Export failed: {err}")
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"Saved kit.glb and solutions.json to {folder}")
+        return {"FINISHED"}
+
+
 # ------------------------------------------------------------------ UI
 LOADING = False
 LOOK_KEYS = ("eyes", "mouth", "accessory", "extra", "back", "prop", "face", "turn", "flip")
@@ -766,6 +1087,9 @@ class PCSettings(bpy.types.PropertyGroup):
     solo: bpy.props.BoolProperty(name="Close-up of selected", update=on_style)
     letters: bpy.props.EnumProperty(name="Letters", items=enum(["BOTH", "FRONT", "BACK", "OFF"]), update=on_style)
     export_dir: bpy.props.StringProperty(name="Export folder", subtype="DIR_PATH", default="//models/")
+    csv_path: bpy.props.StringProperty(name="Solutions CSV", subtype="FILE_PATH", default="//solutions.csv")
+    solution: bpy.props.IntProperty(name="Solution", default=1, min=1)
+    steps: bpy.props.IntProperty(name="Solutions in animation", default=1, min=1, max=30)
     colour_file: bpy.props.StringProperty(name="Colour JSON", subtype="FILE_PATH", update=on_style)
 
 
@@ -955,11 +1279,16 @@ class PC_PT_panel(bpy.types.Panel):
         layout.prop(s, "export_dir")
         layout.operator("pento_chars.export")
         layout.separator()
+        for key in ("csv_path", "solution", "steps"):
+            layout.prop(s, key)
+        layout.operator("pento_chars.puzzle")
+        layout.operator("pento_chars.kit")
+        layout.separator()
         for key in ("gap", "rounding", "roughness", "plaster", "lumps", "mouth_size", "colour_file", "spin", "seconds", "wave", "solo", "letters"):
             layout.prop(s, key)
 
 
-CLASSES = (PCSettings, PC_OT_random, PC_OT_reset, PC_OT_export, PC_PT_panel)
+CLASSES = (PCSettings, PC_OT_random, PC_OT_reset, PC_OT_export, PC_OT_puzzle, PC_OT_kit, PC_PT_panel)
 
 
 def register():
