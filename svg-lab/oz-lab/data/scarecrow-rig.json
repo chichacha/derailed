@@ -1,0 +1,296 @@
+{
+  "viewBox": [
+    0,
+    0,
+    560,
+    520
+  ],
+  "bones": [
+    {
+      "name": "root",
+      "parent": null,
+      "pivot": [
+        280,
+        450
+      ],
+      "restAngle": 0,
+      "limits": [
+        -35,
+        35
+      ]
+    },
+    {
+      "name": "hips",
+      "parent": "root",
+      "pivot": [
+        0,
+        -107
+      ],
+      "restAngle": 0,
+      "limits": [
+        -40,
+        40
+      ]
+    },
+    {
+      "name": "thigh.R",
+      "parent": "hips",
+      "pivot": [
+        -26,
+        3
+      ],
+      "restAngle": 3,
+      "limits": [
+        -130,
+        130
+      ]
+    },
+    {
+      "name": "shin.R",
+      "parent": "thigh.R",
+      "pivot": [
+        0,
+        48
+      ],
+      "restAngle": 0,
+      "limits": [
+        -125,
+        125
+      ]
+    },
+    {
+      "name": "foot.R",
+      "parent": "shin.R",
+      "pivot": [
+        0,
+        48
+      ],
+      "restAngle": 0,
+      "limits": [
+        -85,
+        85
+      ]
+    },
+    {
+      "name": "thigh.L",
+      "parent": "hips",
+      "pivot": [
+        26,
+        3
+      ],
+      "restAngle": -3,
+      "limits": [
+        -130,
+        130
+      ]
+    },
+    {
+      "name": "shin.L",
+      "parent": "thigh.L",
+      "pivot": [
+        0,
+        48
+      ],
+      "restAngle": 0,
+      "limits": [
+        -125,
+        125
+      ]
+    },
+    {
+      "name": "foot.L",
+      "parent": "shin.L",
+      "pivot": [
+        0,
+        48
+      ],
+      "restAngle": 0,
+      "limits": [
+        -85,
+        85
+      ]
+    },
+    {
+      "name": "spine",
+      "parent": "hips",
+      "pivot": [
+        0,
+        -42
+      ],
+      "restAngle": 0,
+      "limits": [
+        -35,
+        35
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "spine",
+      "pivot": [
+        0,
+        -43
+      ],
+      "restAngle": 0,
+      "limits": [
+        -40,
+        40
+      ]
+    },
+    {
+      "name": "upper_arm.R",
+      "parent": "chest",
+      "pivot": [
+        -36,
+        -29
+      ],
+      "restAngle": 52,
+      "limits": [
+        -175,
+        175
+      ]
+    },
+    {
+      "name": "forearm.R",
+      "parent": "upper_arm.R",
+      "pivot": [
+        0,
+        46
+      ],
+      "restAngle": 3,
+      "limits": [
+        -155,
+        155
+      ]
+    },
+    {
+      "name": "hand.R",
+      "parent": "forearm.R",
+      "pivot": [
+        0,
+        42
+      ],
+      "restAngle": 0,
+      "limits": [
+        -90,
+        90
+      ]
+    },
+    {
+      "name": "fingers.R",
+      "parent": "hand.R",
+      "pivot": [
+        0,
+        10
+      ],
+      "restAngle": 0,
+      "limits": [
+        -65,
+        65
+      ]
+    },
+    {
+      "name": "upper_arm.L",
+      "parent": "chest",
+      "pivot": [
+        36,
+        -29
+      ],
+      "restAngle": -52,
+      "limits": [
+        -175,
+        175
+      ]
+    },
+    {
+      "name": "forearm.L",
+      "parent": "upper_arm.L",
+      "pivot": [
+        0,
+        46
+      ],
+      "restAngle": -3,
+      "limits": [
+        -155,
+        155
+      ]
+    },
+    {
+      "name": "hand.L",
+      "parent": "forearm.L",
+      "pivot": [
+        0,
+        42
+      ],
+      "restAngle": 0,
+      "limits": [
+        -90,
+        90
+      ]
+    },
+    {
+      "name": "fingers.L",
+      "parent": "hand.L",
+      "pivot": [
+        0,
+        10
+      ],
+      "restAngle": 0,
+      "limits": [
+        -65,
+        65
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "chest",
+      "pivot": [
+        0,
+        -44
+      ],
+      "restAngle": 0,
+      "limits": [
+        -35,
+        35
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "pivot": [
+        0,
+        -18
+      ],
+      "restAngle": 0,
+      "limits": [
+        -45,
+        45
+      ]
+    },
+    {
+      "name": "hat_tip",
+      "parent": "head",
+      "pivot": [
+        0,
+        -88
+      ],
+      "restAngle": 0,
+      "limits": [
+        -55,
+        55
+      ]
+    },
+    {
+      "name": "look",
+      "parent": "head",
+      "pivot": [
+        0,
+        -41
+      ],
+      "restAngle": 0,
+      "limits": [
+        -180,
+        180
+      ]
+    }
+  ]
+}

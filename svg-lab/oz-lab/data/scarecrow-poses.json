@@ -1,0 +1,88 @@
+{
+  "Rest": {},
+  "Stand": {
+    "angles": {
+      "upper_arm.R": -36,
+      "upper_arm.L": 36,
+      "forearm.R": -9,
+      "forearm.L": 9,
+      "head": 4
+    }
+  },
+  "Wave": {
+    "angles": {
+      "upper_arm.R": 63,
+      "forearm.R": 68,
+      "hand.R": -15,
+      "upper_arm.L": 35,
+      "forearm.L": 8,
+      "head": -9,
+      "spine": -3
+    }
+  },
+  "Walk": {
+    "angles": {
+      "thigh.R": 27,
+      "thigh.L": -28,
+      "shin.R": -22,
+      "shin.L": 18,
+      "foot.R": -4,
+      "foot.L": 12,
+      "upper_arm.R": -65,
+      "upper_arm.L": -8,
+      "forearm.R": -15,
+      "forearm.L": 20,
+      "chest": -5,
+      "head": 5
+    },
+    "hipOffset": [
+      0,
+      3
+    ]
+  },
+  "Sit": {
+    "angles": {
+      "thigh.R": 76,
+      "thigh.L": -76,
+      "shin.R": -72,
+      "shin.L": 72,
+      "foot.R": -4,
+      "foot.L": 4,
+      "upper_arm.R": -22,
+      "upper_arm.L": 22,
+      "forearm.R": 15,
+      "forearm.L": -15,
+      "head": -4
+    },
+    "hipOffset": [
+      0,
+      54
+    ]
+  },
+  "Cheer": {
+    "angles": {
+      "upper_arm.R": 99,
+      "upper_arm.L": -99,
+      "forearm.R": 15,
+      "forearm.L": -15,
+      "hand.R": -12,
+      "hand.L": 12,
+      "head": -5,
+      "hat_tip": 8
+    }
+  },
+  "Sketch": {
+    "angles": {
+      "thigh.R": 54,
+      "thigh.L": -54,
+      "shin.R": -42,
+      "shin.L": 42,
+      "upper_arm.R": -22,
+      "upper_arm.L": 22,
+      "forearm.R": -28,
+      "forearm.L": 28,
+      "head": -16,
+      "hat_tip": 7
+    }
+  }
+}

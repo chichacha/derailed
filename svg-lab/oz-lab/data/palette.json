@@ -1,0 +1,11 @@
+{
+ "background":"#FBEFD8","cream":"#FBF1DC","yellow":"#F0DC8C","light_green":"#A9C481",
+ "green":"#75A67F","teal":"#3A8069","red":"#CF5732","orange":"#E39C5E",
+ "lion":"#D28A48","lion_face":"#F2E09A","mane":"#A64F2C","mane_line":"#6E2A16",
+ "olive":"#857B52","dark":"#2B2A2C","white":"#FFFBF0","straw":"#DB8A3E",
+ "scarecrow_skin":"#5B9AC8","shirt":"#8DA878","shirt_line":"#4F7848","hat":"#6B9870",
+ "brown":"#4A2A1C","trousers":"#35502F","glove":"#55565A",
+ "tin":"#A3A39F","tin_dark":"#7C7C7A","skin":"#E0A070","hair":"#8F3A32",
+ "hair_line":"#6E2722","dress":"#3E86C0","dress_dot":"#8CC3E6","shoes":"#C8322B",
+ "mouth":"#C8322B","blush":"#E07B5C","fur":"#29292D"
+}

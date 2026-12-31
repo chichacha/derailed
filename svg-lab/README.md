@@ -28,3 +28,9 @@ Open http://localhost:8000/svg-lab/playground/ in a browser. No npm packages or 
 The rig uses group IDs and explicit pivots in SVG user units, not skeletal weights. Facial variants are separate native vector groups; JavaScript toggles visibility. Static asset exports remain unchanged. The idle motion is intentionally stepped, inspired by clay animation.
 
 Next experiments: tin arm joints, character-specific accessories, reusable material palettes, spatial primitives and eventually animation timelines.
+
+## New experiment: OZ Lab — Scarecrow FK rig
+
+[OZ Lab](oz-lab/README.md) is a self-contained articulated Scarecrow study based on the Clay Oz Blender character specification. It includes 22 named rig groups, pose presets, independent eye and mouth swaps, procedural walk/wave loops, and editable SVG export. The original Oz vector assets and Lion playground remain unchanged.
+
+With the server above running, open http://localhost:8000/svg-lab/oz-lab/ to try it. See the OZ Lab README for the shared JSON specifications, rigging conventions, tests, and limitations.

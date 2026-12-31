@@ -1,0 +1,16 @@
+{
+ "eyes":["As drawn","Half","Angry","Sad","Happy","Shut","Wide"],
+ "mouths":["As drawn","Open smile","Oh","Sad","Teeth","Smile"],
+ "presets":{
+  "As drawn":["As drawn","As drawn","As drawn",0,0],
+  "Happy":["As drawn","As drawn","Open smile",0,0],
+  "Laughing":["Happy","Happy","Open smile",0,0],
+  "Surprised":["Wide","Wide","Oh",8,0],
+  "Sad":["Sad","Sad","Sad",-22,0],
+  "Angry":["Angry","Angry","Teeth",0,0],
+  "Grumpy":["Half","Half","Sad",0,30],
+  "Sleepy":["Half","Half","As drawn",-25,0],
+  "Wink":["As drawn","Happy","Smile",0,0],
+  "Blink":["Shut","Shut",null,null,null]
+ }
+}

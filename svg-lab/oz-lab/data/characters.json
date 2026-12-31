@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "characters": [{
+    "id": "scarecrow",
+    "name": "Scarecrow",
+    "rigType": "biped",
+    "artwork": "svg/scarecrow.svg",
+    "rig": "data/scarecrow-rig.json",
+    "poses": "data/scarecrow-poses.json",
+    "palette": ["scarecrow_skin","shirt","shirt_line","hat","straw","brown","trousers","glove","dark","white","yellow"],
+    "features": ["blue face","stitched mouth","pointed nose","straw hair","crooked hat","plaid coat"],
+    "source": "Clay Oz rigged Python script supplied by Chi; front-facing 2D interpretation"
+  }]
+}

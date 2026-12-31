@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OZ Lab — Scarecrow</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead"><div><p class="brand">DERAILED / OZ LAB</p><h1>Scarecrow</h1><p class="subtitle">An experiment in character systems.</p></div><a class="readme" href="README.md">Project notes ↗</a></header>
+<main>
+ <section class="stage-col" aria-label="Character stage">
+  <div class="stage-tools"><span class="stage-name">Front view · SVG</span><label class="toggle"><input type="checkbox" id="show-joints" checked> Joint pivots</label></div>
+  <div id="stage" class="stage" aria-label="Scarecrow artwork"><p>Loading drawing…</p></div>
+  <div class="stage-bottom"><span id="status" role="status">Loading rig…</span><div class="actions"><button id="reset">Reset</button><button id="export" class="primary">Export SVG ↓</button></div></div>
+ </section>
+ <aside class="controls" aria-label="Rig controls">
+  <section><h2>Pose</h2><div id="poses" class="chips"></div></section>
+  <section><h2>Expression</h2><div id="expressions" class="chips"></div>
+   <div class="fields"><label>Left eye<select id="left-eye"></select></label><label>Right eye<select id="right-eye"></select></label><label>Mouth<select id="mouth"></select></label></div>
+   <label class="range">Look left / right <output id="look-x-value">0°</output><input id="look-x" type="range" min="-40" max="40" value="0"></label>
+   <label class="range">Look up / down <output id="look-y-value">0°</output><input id="look-y" type="range" min="-40" max="40" value="0"></label>
+  </section>
+  <section><h2>Joint controls</h2><label class="joint-label">Select bone<select id="bone"></select></label>
+   <label class="range">Rotation <output id="angle-value">0°</output><input id="angle" type="range" min="-180" max="180" value="0"></label>
+   <button id="reset-bone">Reset selected joint</button>
+   <label class="range">Hips X <output id="hip-x-value">0</output><input id="hip-x" type="range" min="-70" max="70" value="0"></label>
+   <label class="range">Hips Y <output id="hip-y-value">0</output><input id="hip-y" type="range" min="-90" max="90" value="0"></label>
+   <p class="hint">Select a pivot or bone, then rotate. Descendants follow automatically.</p>
+  </section>
+  <section><h2>Motion study</h2><div class="chips"><button id="wave-loop">Play wave</button><button id="walk-loop">Play walk</button><button id="stop-loop">Stop</button></div><p class="hint">Procedural loops, not Blender animation exports.</p></section>
+ </aside>
+</main>
+<footer>OZ Lab · SVG + JavaScript · Character study 01</footer>
+<script type="module" src="js/playground.js"></script>
+</body></html>
