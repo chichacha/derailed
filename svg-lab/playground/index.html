@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SVG Character Lab · DERAILED</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header><p class="brand">DERAILED / SVG LAB</p><h1>Oz reimagined.</h1><p>Six characters, drawn in 2021. A new life in vector.</p></header>
+<nav id="characters" aria-label="Choose a character"></nav>
+<section class="workspace">
+<div class="stage"><div id="art" role="img" aria-label="Selected character"></div><p id="status" role="status">Loading artwork…</p></div>
+<aside><h2 id="name">Lion</h2>
+<div id="controls" hidden>
+<label>Expression<select id="expression"><option value="custom">Custom</option></select></label>
+<label>Eyes<select id="eyes"><option>normal</option><option>closed</option><option>surprised</option></select></label>
+<label>Mouth<select id="mouth"><option>happy</option><option>sad</option><option>oh</option></select></label>
+<label>Head tilt <output id="head-value">0°</output><input id="head" type="range" min="-15" max="15" value="0"></label>
+<label>Tail swing <output id="tail-value">0°</output><input id="tail" type="range" min="-12" max="12" value="0"></label>
+<div class="buttons"><button id="animate" aria-pressed="false">Play idle</button><button id="reset">Reset pose</button></div>
+</div>
+<p id="static-info" hidden>This character is an editable vector original. Rigging is planned for a future experiment.</p>
+<button id="download" class="primary" disabled>Save current SVG</button>
+</aside></section>
+</main><script type="module" src="app.js"></script>
+</body></html>

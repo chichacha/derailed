@@ -1,0 +1,12 @@
+{
+  "asset": "lion.svg",
+  "joints": {
+    "head": { "id": "lion-head", "pivot": [-36, 180], "min": -15, "max": 15 },
+    "tail": { "id": "lion-tail", "pivot": [82, 237], "min": -12, "max": 12 }
+  },
+  "variants": {
+    "eyes": { "normal": "eyes-normal", "closed": "eyes-closed", "surprised": "eyes-surprised" },
+    "mouth": { "happy": "mouth-happy", "sad": "mouth-sad", "oh": "mouth-oh" }
+  },
+  "defaults": { "eyes": "normal", "mouth": "happy", "head": 0, "tail": 0 }
+}

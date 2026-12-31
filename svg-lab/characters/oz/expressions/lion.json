@@ -1,0 +1,6 @@
+{
+  "happy": { "eyes": "normal", "mouth": "happy", "head": 0, "tail": 0 },
+  "sleepy": { "eyes": "closed", "mouth": "happy", "head": 8, "tail": 0 },
+  "worried": { "eyes": "normal", "mouth": "sad", "head": -10, "tail": -8 },
+  "surprised": { "eyes": "surprised", "mouth": "oh", "head": 0, "tail": 10 }
+}
